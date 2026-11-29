@@ -8,7 +8,7 @@ import plotly.express as px
 # ==========================================
 st.set_page_config(page_title="Dashboard Early Warning Akademik", layout="wide")
 
-SERVER_NAME = r"localhost\SQLEXPRESS"  # Ganti dengan Server Name di SSMS kamu (misal: DESKTOP-IGL\SQLEXPRESS)
+SERVER_NAME = "localhost"  # Ganti dengan Server Name di SSMS kamu (misal: DESKTOP-IGL\SQLEXPRESS)
 DATABASE_NAME = "SistemAkademik"  # Ganti dengan nama database project kamu
 
 
