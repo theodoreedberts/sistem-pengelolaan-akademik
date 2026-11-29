@@ -1,5 +1,5 @@
 -- 1. Mengajukan mata kuliah ke KRS
-EXEC dbo.sp_AjukanDetailKRS @IDKRS = 1, @IDKelas = 5;
+EXEC dbo.sp_AjukanDetailKRS @IDKRS = 1, @IDKelas = 2;
 
 -- 2. Menghitung nilai akhir satu kelas
 EXEC dbo.sp_HitungNilaiAkhirKelas @IDKelas = 5;
