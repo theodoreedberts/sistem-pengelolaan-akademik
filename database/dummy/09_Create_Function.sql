@@ -9,12 +9,12 @@ BEGIN
     DECLARE @NilaiHuruf VARCHAR(2);
 
     SET @NilaiHuruf = CASE 
-        WHEN @NilaiAkhir >= 85.00 THEN 'A'
-        WHEN @NilaiAkhir >= 80.00 THEN 'B+'
-        WHEN @NilaiAkhir >= 70.00 THEN 'B'
-        WHEN @NilaiAkhir >= 65.00 THEN 'C+'
+        WHEN @NilaiAkhir >= 80.00 THEN 'A'
+        WHEN @NilaiAkhir >= 73.00 THEN 'B+'
+        WHEN @NilaiAkhir >= 67.00 THEN 'B'
+        WHEN @NilaiAkhir >= 61.00 THEN 'C+'
         WHEN @NilaiAkhir >= 55.00 THEN 'C'
-        WHEN @NilaiAkhir >= 40.00 THEN 'D'
+        WHEN @NilaiAkhir >= 41.00 THEN 'D'
         ELSE 'E'
     END;
 
