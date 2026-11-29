@@ -1,0 +1,126 @@
+import streamlit as st
+import pyodbc
+import pandas as pd
+import plotly.express as px
+
+# ==========================================
+# KONFIGURASI HALAMAN & KONEKSI DATABASE
+# ==========================================
+st.set_page_config(page_title="Dashboard Early Warning Akademik", layout="wide")
+
+SERVER_NAME = 'localhost'          # Samakan dengan Server Name di SSMS kamu
+DATABASE_NAME = 'DB_Akademik'      # Samakan dengan nama database project kamu
+
+@st.cache_data(ttl=60)
+def load_data():
+    conn_str = (
+        f"DRIVER={{ODBC Driver 17 for SQL Server}};"
+        f"SERVER={SERVER_NAME};"
+        f"DATABASE={DATABASE_NAME};"
+        f"Trusted_Connection=yes;"
+    )
+    conn = pyodbc.connect(conn_str)
+    # Mengambil data matang langsung dari View yang sudah dibuat
+    query = "SELECT * FROM dbo.vw_DashboardEarlyWarningDO ORDER BY ProbabilitasDO DESC"
+    df = pd.read_sql(query, conn)
+    conn.close()
+    return df
+
+st.title("🎓 Dashboard Monitoring & Prediksi Risiko Kelulusan Mahasiswa")
+st.markdown("Sistem Deteksi Dini Drop Out (DO) dan Prediksi IPS Berbasis Machine Learning")
+
+df = load_data()
+
+if df.empty:
+    st.warning("Belum ada data di dbo.vw_DashboardEarlyWarningDO. Jalankan skrip train_and_predict.py terlebih dahulu.")
+    st.stop()
+
+# ==========================================
+# SIDEBAR: PENCARIAN & FILTER INTERAKTIF
+# ==========================================
+st.sidebar.header("🔍 Pencarian & Filter Data")
+
+# 1. Pencarian NRP/NIM atau Nama
+search_query = st.sidebar.text_input("Cari NRP / NIM atau Nama Mahasiswa:", placeholder="Contoh: 2572002 atau Theodore")
+
+# 2. Filter Program Studi
+daftar_prodi = ["Semua Program Studi"] + sorted(df['NamaProgramStudi'].dropna().unique().tolist())
+selected_prodi = st.sidebar.selectbox("Program Studi:", daftar_prodi)
+
+# 3. Filter Status Prediksi (Kategori Risiko DO)
+daftar_risiko = ["Semua Status Risiko"] + ["Tinggi", "Sedang", "Rendah"]
+selected_risiko = st.sidebar.selectbox("Status Prediksi (Risiko DO):", daftar_risiko)
+
+# 4. Filter Status Evaluasi Akademik Aktual
+daftar_evaluasi = ["Semua Status Evaluasi"] + sorted(df['StatusEvaluasiAktual'].dropna().unique().tolist())
+selected_evaluasi = st.sidebar.selectbox("Status Evaluasi Akademik:", daftar_evaluasi)
+
+# ==========================================
+# PENERAPAN LOGIKA FILTER PADA DATAFRAME
+# ==========================================
+df_filtered = df.copy()
+
+if search_query:
+    df_filtered = df_filtered[
+        df_filtered['NIM'].astype(str).str.contains(search_query, case=False, na=False) |
+        df_filtered['NamaMahasiswa'].str.contains(search_query, case=False, na=False)
+    ]
+
+if selected_prodi != "Semua Program Studi":
+    df_filtered = df_filtered[df_filtered['NamaProgramStudi'] == selected_prodi]
+
+if selected_risiko != "Semua Status Risiko":
+    df_filtered = df_filtered[df_filtered['KategoriRisiko'] == selected_risiko]
+
+if selected_evaluasi != "Semua Status Evaluasi":
+    df_filtered = df_filtered[df_filtered['StatusEvaluasiAktual'] == selected_evaluasi]
+
+# ==========================================
+# RINGKASAN METRIK (KPI CARDS)
+# ==========================================
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Total Mahasiswa Ditampilkan", len(df_filtered))
+col2.metric("Risiko DO Tinggi", len(df_filtered[df_filtered['KategoriRisiko'] == 'Tinggi']))
+col3.metric("Rata-Rata IPK Aktual", f"{df_filtered['IPKTerkini'].mean():.2f}" if not df_filtered.empty else "0.00")
+col4.metric("Rata-Rata Prediksi IPS", f"{df_filtered['PrediksiIPS'].mean():.2f}" if not df_filtered.empty else "0.00")
+
+st.divider()
+
+# ==========================================
+# VISUALISASI GRAFIK
+# ==========================================
+grafik_kiri, grafik_kanan = st.columns(2)
+
+with grafik_kiri:
+    st.subheader("Distribusi Kategori Risiko DO")
+    fig_pie = px.pie(
+        df_filtered,
+        names='KategoriRisiko',
+        color='KategoriRisiko',
+        color_discrete_map={'Tinggi': '#EF553B', 'Sedang': '#FFA15A', 'Rendah': '#00CC96'},
+        hole=0.4
+    )
+    st.plotly_chart(fig_pie, use_container_width=True)
+
+with grafik_kanan:
+    st.subheader("Perbandingan IPK Aktual vs Prediksi IPS per Prodi")
+    df_prodi_agg = df_filtered.groupby('NamaProgramStudi', as_index=False)[['IPKTerkini', 'PrediksiIPS']].mean()
+    fig_bar = px.bar(
+        df_prodi_agg,
+        x='NamaProgramStudi',
+        y=['IPKTerkini', 'PrediksiIPS'],
+        barmode='group',
+        labels={'value': 'Nilai Indeks Prestasi', 'variable': 'Metrik'}
+    )
+    st.plotly_chart(fig_bar, use_container_width=True)
+
+# ==========================================
+# TABEL DETAIL MAHASISWA
+# ==========================================
+st.subheader("📋 Daftar Detail Prediksi Mahasiswa")
+kolom_tampil = [
+    'NIM', 'NamaMahasiswa', 'NamaProgramStudi', 'Angkatan', 'NamaDosenWali',
+    'SemesterKe', 'IPKTerkini', 'SKSKumulatifTerkini', 'StatusEvaluasiAktual',
+    'ProbabilitasDO', 'KategoriRisiko', 'PrediksiIPS'
+]
+st.dataframe(df_filtered[kolom_tampil], use_container_width=True, hide_index=True)
