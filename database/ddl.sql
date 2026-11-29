@@ -310,33 +310,3 @@ CREATE INDEX IX_DetailPenilaian_Komponen ON dbo.DetailPenilaian (IDKomponenKelas
 CREATE INDEX IX_Riwayat_NIM              ON dbo.RiwayatStatusAkademik (NIM, IDTahunAkademik);
 CREATE INDEX IX_Evaluasi_TA              ON dbo.EvaluasiSemester (IDTahunAkademik);
 GO
-
-/* ===== Validasi bobot komponen (tahap 1: trigger, tahap 2: function) ===== */
-CREATE FUNCTION dbo.fn_TotalBobotKelas (@IDKelas INT)
-RETURNS DECIMAL(6,2)
-AS
-BEGIN
-    RETURN (SELECT ISNULL(SUM(Bobot), 0) FROM dbo.KomponenKelas WHERE IDKelas = @IDKelas);
-END;
-GO
-
-CREATE TRIGGER dbo.trg_KomponenKelas_MaxBobot
-ON dbo.KomponenKelas
-AFTER INSERT, UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF EXISTS (SELECT 1
-               FROM dbo.KomponenKelas k
-               WHERE k.IDKelas IN (SELECT IDKelas FROM inserted)
-               GROUP BY k.IDKelas
-               HAVING SUM(k.Bobot) > 100)
-    BEGIN
-        RAISERROR (N'Total bobot komponen dalam satu kelas tidak boleh melebihi 100.', 16, 1);
-        ROLLBACK TRANSACTION;
-    END
-END;
-GO
-
-PRINT 'Selesai: 19 tabel, indeks, function, dan trigger berhasil dibuat.';
-GO
