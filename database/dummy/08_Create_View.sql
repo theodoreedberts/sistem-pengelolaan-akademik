@@ -1,3 +1,4 @@
+-- 1. View Transkrip Nilai & KHS Mahasiswa
 CREATE OR ALTER VIEW dbo.vw_TranskripNilaiMahasiswa
 AS
 SELECT 
@@ -37,6 +38,7 @@ INNER JOIN dbo.Penilaian p
     ON dk.IDDetailKRS = p.IDDetailKRS;
 GO
 
+-- 2. View Monitoring Kuota & Pengampu Kelas
 CREATE OR ALTER VIEW dbo.vw_MonitoringKuotaKelas
 AS
 SELECT 
@@ -82,6 +84,7 @@ GROUP BY
     kk.Kuota;
 GO
 
+-- 3. View Ekstraksi Dataset Machine Learning Prediksi Kelulusan
 CREATE OR ALTER VIEW dbo.vw_DatasetML_PrediksiKelulusan
 AS
 SELECT 
@@ -149,6 +152,7 @@ OUTER APPLY (
 ) maks_sem;
 GO
 
+-- 4. View Dashboard Early Warning System Drop Out
 CREATE OR ALTER VIEW dbo.vw_DashboardEarlyWarningDO
 AS
 SELECT 
