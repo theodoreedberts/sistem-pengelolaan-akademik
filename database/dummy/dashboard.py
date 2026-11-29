@@ -8,8 +8,9 @@ import plotly.express as px
 # ==========================================
 st.set_page_config(page_title="Dashboard Early Warning Akademik", layout="wide")
 
-SERVER_NAME = 'localhost'          # Samakan dengan Server Name di SSMS kamu
-DATABASE_NAME = 'DB_Akademik'      # Samakan dengan nama database project kamu
+SERVER_NAME = r"localhost\SQLEXPRESS"  # Ganti dengan Server Name di SSMS kamu (misal: DESKTOP-IGL\SQLEXPRESS)
+DATABASE_NAME = "SistemAkademik"  # Ganti dengan nama database project kamu
+
 
 @st.cache_data(ttl=60)
 def load_data():
@@ -26,13 +27,18 @@ def load_data():
     conn.close()
     return df
 
+
 st.title("🎓 Dashboard Monitoring & Prediksi Risiko Kelulusan Mahasiswa")
-st.markdown("Sistem Deteksi Dini Drop Out (DO) dan Prediksi IPS Berbasis Machine Learning")
+st.markdown(
+    "Sistem Deteksi Dini Drop Out (DO) dan Prediksi IPS Berbasis Machine Learning"
+)
 
 df = load_data()
 
 if df.empty:
-    st.warning("Belum ada data di dbo.vw_DashboardEarlyWarningDO. Jalankan skrip train_and_predict.py terlebih dahulu.")
+    st.warning(
+        "Belum ada data di dbo.vw_DashboardEarlyWarningDO. Jalankan skrip train_and_predict.py terlebih dahulu."
+    )
     st.stop()
 
 # ==========================================
@@ -41,10 +47,14 @@ if df.empty:
 st.sidebar.header("🔍 Pencarian & Filter Data")
 
 # 1. Pencarian NRP/NIM atau Nama
-search_query = st.sidebar.text_input("Cari NRP / NIM atau Nama Mahasiswa:", placeholder="Contoh: 2572002 atau Theodore")
+search_query = st.sidebar.text_input(
+    "Cari NRP / NIM atau Nama Mahasiswa:", placeholder="Contoh: 2572002 atau Theodore"
+)
 
 # 2. Filter Program Studi
-daftar_prodi = ["Semua Program Studi"] + sorted(df['NamaProgramStudi'].dropna().unique().tolist())
+daftar_prodi = ["Semua Program Studi"] + sorted(
+    df["NamaProgramStudi"].dropna().unique().tolist()
+)
 selected_prodi = st.sidebar.selectbox("Program Studi:", daftar_prodi)
 
 # 3. Filter Status Prediksi (Kategori Risiko DO)
@@ -52,7 +62,9 @@ daftar_risiko = ["Semua Status Risiko"] + ["Tinggi", "Sedang", "Rendah"]
 selected_risiko = st.sidebar.selectbox("Status Prediksi (Risiko DO):", daftar_risiko)
 
 # 4. Filter Status Evaluasi Akademik Aktual
-daftar_evaluasi = ["Semua Status Evaluasi"] + sorted(df['StatusEvaluasiAktual'].dropna().unique().tolist())
+daftar_evaluasi = ["Semua Status Evaluasi"] + sorted(
+    df["StatusEvaluasiAktual"].dropna().unique().tolist()
+)
 selected_evaluasi = st.sidebar.selectbox("Status Evaluasi Akademik:", daftar_evaluasi)
 
 # ==========================================
@@ -62,27 +74,35 @@ df_filtered = df.copy()
 
 if search_query:
     df_filtered = df_filtered[
-        df_filtered['NIM'].astype(str).str.contains(search_query, case=False, na=False) |
-        df_filtered['NamaMahasiswa'].str.contains(search_query, case=False, na=False)
+        df_filtered["NIM"].astype(str).str.contains(search_query, case=False, na=False)
+        | df_filtered["NamaMahasiswa"].str.contains(search_query, case=False, na=False)
     ]
 
 if selected_prodi != "Semua Program Studi":
-    df_filtered = df_filtered[df_filtered['NamaProgramStudi'] == selected_prodi]
+    df_filtered = df_filtered[df_filtered["NamaProgramStudi"] == selected_prodi]
 
 if selected_risiko != "Semua Status Risiko":
-    df_filtered = df_filtered[df_filtered['KategoriRisiko'] == selected_risiko]
+    df_filtered = df_filtered[df_filtered["KategoriRisiko"] == selected_risiko]
 
 if selected_evaluasi != "Semua Status Evaluasi":
-    df_filtered = df_filtered[df_filtered['StatusEvaluasiAktual'] == selected_evaluasi]
+    df_filtered = df_filtered[df_filtered["StatusEvaluasiAktual"] == selected_evaluasi]
 
 # ==========================================
 # RINGKASAN METRIK (KPI CARDS)
 # ==========================================
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("Total Mahasiswa Ditampilkan", len(df_filtered))
-col2.metric("Risiko DO Tinggi", len(df_filtered[df_filtered['KategoriRisiko'] == 'Tinggi']))
-col3.metric("Rata-Rata IPK Aktual", f"{df_filtered['IPKTerkini'].mean():.2f}" if not df_filtered.empty else "0.00")
-col4.metric("Rata-Rata Prediksi IPS", f"{df_filtered['PrediksiIPS'].mean():.2f}" if not df_filtered.empty else "0.00")
+col2.metric(
+    "Risiko DO Tinggi", len(df_filtered[df_filtered["KategoriRisiko"] == "Tinggi"])
+)
+col3.metric(
+    "Rata-Rata IPK Aktual",
+    f"{df_filtered['IPKTerkini'].mean():.2f}" if not df_filtered.empty else "0.00",
+)
+col4.metric(
+    "Rata-Rata Prediksi IPS",
+    f"{df_filtered['PrediksiIPS'].mean():.2f}" if not df_filtered.empty else "0.00",
+)
 
 st.divider()
 
@@ -95,32 +115,61 @@ with grafik_kiri:
     st.subheader("Distribusi Kategori Risiko DO")
     fig_pie = px.pie(
         df_filtered,
-        names='KategoriRisiko',
-        color='KategoriRisiko',
-        color_discrete_map={'Tinggi': '#EF553B', 'Sedang': '#FFA15A', 'Rendah': '#00CC96'},
-        hole=0.4
+        names="KategoriRisiko",
+        color="KategoriRisiko",
+        color_discrete_map={
+            "Tinggi": "#EF553B",
+            "Sedang": "#FFA15A",
+            "Rendah": "#00CC96",
+        },
+        hole=0.4,
     )
     st.plotly_chart(fig_pie, use_container_width=True)
 
+
 with grafik_kanan:
     st.subheader("Perbandingan IPK Aktual vs Prediksi IPS per Prodi")
-    df_prodi_agg = df_filtered.groupby('NamaProgramStudi', as_index=False)[['IPKTerkini', 'PrediksiIPS']].mean()
-    fig_bar = px.bar(
-        df_prodi_agg,
-        x='NamaProgramStudi',
-        y=['IPKTerkini', 'PrediksiIPS'],
-        barmode='group',
-        labels={'value': 'Nilai Indeks Prestasi', 'variable': 'Metrik'}
-    )
-    st.plotly_chart(fig_bar, use_container_width=True)
+
+    # Pastikan kedua kolom bertipe numerik (float) agar Plotly tidak error saat ada nilai NULL
+    df_chart = df_filtered.copy()
+    df_chart["IPKTerkini"] = pd.to_numeric(
+        df_chart["IPKTerkini"], errors="coerce"
+    ).fillna(0.0)
+    df_chart["PrediksiIPS"] = pd.to_numeric(
+        df_chart["PrediksiIPS"], errors="coerce"
+    ).fillna(0.0)
+
+    if not df_chart.empty:
+        df_prodi_agg = df_chart.groupby("NamaProgramStudi", as_index=False)[
+            ["IPKTerkini", "PrediksiIPS"]
+        ].mean()
+        fig_bar = px.bar(
+            df_prodi_agg,
+            x="NamaProgramStudi",
+            y=["IPKTerkini", "PrediksiIPS"],
+            barmode="group",
+            labels={"value": "Nilai Indeks Prestasi", "variable": "Metrik"},
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
+    else:
+        st.info("Tidak ada data untuk ditampilkan pada grafik.")
 
 # ==========================================
 # TABEL DETAIL MAHASISWA
 # ==========================================
 st.subheader("📋 Daftar Detail Prediksi Mahasiswa")
 kolom_tampil = [
-    'NIM', 'NamaMahasiswa', 'NamaProgramStudi', 'Angkatan', 'NamaDosenWali',
-    'SemesterKe', 'IPKTerkini', 'SKSKumulatifTerkini', 'StatusEvaluasiAktual',
-    'ProbabilitasDO', 'KategoriRisiko', 'PrediksiIPS'
+    "NIM",
+    "NamaMahasiswa",
+    "NamaProgramStudi",
+    "Angkatan",
+    "NamaDosenWali",
+    "SemesterKe",
+    "IPKTerkini",
+    "SKSKumulatifTerkini",
+    "StatusEvaluasiAktual",
+    "ProbabilitasDO",
+    "KategoriRisiko",
+    "PrediksiIPS",
 ]
 st.dataframe(df_filtered[kolom_tampil], use_container_width=True, hide_index=True)
