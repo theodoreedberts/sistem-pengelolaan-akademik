@@ -57,6 +57,7 @@ FEATURE_NAMES = [
     "F15_TotalSemesterCuti",
     "F16_SemesterKe",
     "F17_RasioSKSKurikulum",
+    "F18_TrenPerubahanIPS",
 ]
 
 _ML_CACHE: Dict[str, Any] = {}
@@ -85,18 +86,20 @@ def validate_sql_identifier(identifier: str) -> str:
     return cleaned
 
 
-def get_view_config() -> Tuple[str, str, str]:
+def get_db_objects_config() -> Tuple[str, str, str, str]:
     view_dataset = os.getenv("DB_VIEW_DATASET", "").strip()
     view_transkrip = os.getenv("DB_VIEW_TRANSKRIP", "").strip()
     view_early_warning = os.getenv("DB_VIEW_EARLY_WARNING", "").strip()
-    if not view_dataset or not view_transkrip or not view_early_warning:
+    sp_ekstrak_ml = os.getenv("DB_SP_EKSTRAK_ML", "").strip()
+    if not view_dataset or not view_transkrip or not view_early_warning or not sp_ekstrak_ml:
         raise ValueError(
-            "Konfigurasi DB_VIEW_DATASET, DB_VIEW_TRANSKRIP, dan DB_VIEW_EARLY_WARNING wajib diisi di file .env"
+            "Konfigurasi DB_VIEW_DATASET, DB_VIEW_TRANSKRIP, DB_VIEW_EARLY_WARNING, dan DB_SP_EKSTRAK_ML wajib diisi di file .env"
         )
     return (
         validate_sql_identifier(view_dataset),
         validate_sql_identifier(view_transkrip),
         validate_sql_identifier(view_early_warning),
+        validate_sql_identifier(sp_ekstrak_ml),
     )
 
 
@@ -149,6 +152,7 @@ def featurize_row(r: Dict[str, Any]) -> List[float]:
         float(r.get("TotalSemesterCuti") or 0.0),
         float(r.get("SemesterKe") or 4.0),
         rasio_sks,
+        float(r.get("TrenPerubahanIPS") or 0.0),
     ]
 
 
@@ -179,17 +183,32 @@ def format_proba(clf: RandomForestClassifier, X_vec: np.ndarray) -> List[Dict[st
 
 
 def build_ml_pipeline() -> Dict[str, Any]:
-    view_dataset, view_transkrip, view_early_warning = get_view_config()
+    view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = get_db_objects_config()
+    batas_semester = 14
 
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute("SELECT DB_NAME()")
         db_name = cur.fetchone()[0]
 
-        # 1. Tarik dataset fitur & label langsung dari View ML di SQL Server
-        cur.execute(f"SELECT * FROM {view_dataset}")
-        dataset_cols = [c[0] for c in cur.description]
-        all_rows = [dict(zip(dataset_cols, row)) for row in cur.fetchall()]
+        # 1A. Panggil Stored Procedure untuk data training berlabel (TargetKelulusan IS NOT NULL)
+        #     SP ini otomatis membaca dari dbo.vw_DatasetML_PrediksiKelulusan + menghitung TrenPerubahanIPS
+        cur.execute(
+            f"EXEC {sp_ekstrak_ml} @BatasSemesterKe = ?, @HanyaDataTraining = 1",
+            (batas_semester,),
+        )
+        train_cols = [c[0] for c in cur.description]
+        labeled_rows = [dict(zip(train_cols, row)) for row in cur.fetchall()]
+
+        # 1B. Panggil Stored Procedure untuk data mahasiswa aktif/cuti (TargetKelulusan IS NULL)
+        cur.execute(
+            f"EXEC {sp_ekstrak_ml} @BatasSemesterKe = ?, @HanyaDataTraining = 0",
+            (batas_semester,),
+        )
+        active_cols = [c[0] for c in cur.description]
+        active_rows = [dict(zip(active_cols, row)) for row in cur.fetchall()]
+
+        all_rows = labeled_rows + active_rows
 
         # 2. Tarik NamaMahasiswa & Rata-rata Nilai Akhir per semester dari View Transkrip
         cur.execute(
@@ -232,8 +251,7 @@ def build_ml_pipeline() -> Dict[str, Any]:
         r["DosenWali"] = dosen_by_nim.get(nim_str, "Dosen Wali Akademik")
         r["RataRataNilaiAkhir"] = nilai_by_sem.get((nim_str, sem_ke), ipk_val * 22.5)
 
-    # Train & Evaluate Random Forest pada data historis berlabel dari View SQL
-    labeled_rows = [r for r in all_rows if r.get("TargetKelulusan") is not None]
+    # Train & Evaluate Random Forest pada data historis berlabel dari Stored Procedure
     X_labeled = np.array([featurize_row(r) for r in labeled_rows], dtype=float)
     y_labeled = np.array([str(r["TargetKelulusan"]) for r in labeled_rows])
 
@@ -309,6 +327,7 @@ def build_ml_pipeline() -> Dict[str, Any]:
     ml_analytics = {
         "database": db_name,
         "sourceView": view_dataset,
+        "sourceStoredProcedure": sp_ekstrak_ml,
         "nEstimators": n_estimators,
         "totalSemesterRows": len(all_rows),
         "labeledRows": len(labeled_rows),
@@ -338,7 +357,7 @@ def ensure_pipeline(force_refresh: bool = False) -> Dict[str, Any]:
 @app.get("/api/health")
 def health_check():
     try:
-        view_dataset, view_transkrip, view_early_warning = get_view_config()
+        view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = get_db_objects_config()
         with get_connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT DB_NAME()")
@@ -350,6 +369,9 @@ def health_check():
                 "dataset": view_dataset,
                 "transkrip": view_transkrip,
                 "earlyWarning": view_early_warning,
+            },
+            "storedProcedures": {
+                "ekstrakML": sp_ekstrak_ml,
             },
         }
     except Exception as exc:
@@ -391,6 +413,7 @@ def simulate_student(payload: SimulationInput):
             "RataRataKehadiran": payload.hadir,
             "TotalSemesterCuti": payload.cuti,
             "SemesterKe": payload.sem,
+            "TrenPerubahanIPS": round(payload.ips - payload.ipk, 2),
         }
         X_sim = np.array([featurize_row(synthetic_row)], dtype=float)
         pred = format_proba(state["clf"], X_sim)[0]
