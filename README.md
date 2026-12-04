@@ -97,7 +97,7 @@ Seluruh pengambilan data pada backend `main.py` **langsung mengonsumsi View SQL 
 | **`dbo.sp_HitungNilaiAkhirKelas`** | `@IDKelas INT` | Memvalidasi total bobot komponen kelas tepat 100% menggunakan `dbo.fn_CekTotalBobotKelas(@IDKelas)`, menghitung `NilaiAkhir` berbobot dari `DetailPenilaian * (Bobot / 100.0)`, lalu mengisi `NilaiHuruf` (`fn_KonversiNilaiHuruf`), `BobotMutu` (`fn_HitungBobotMutu`), dan `StatusKelulusan` pada tabel `Penilaian`. |
 | **`dbo.sp_ProsesEvaluasiSemester`** | `@IDTahunAkademik INT` | Mengagregasi seluruh KRS berstatus `Disetujui` pada tahun akademik terkait untuk menghitung `SKSSemester`, `IPS`, `SKSKumulatif`, `IPK`, `JumlahMKTidakLulus`, dan `StatusEvaluasi`, lalu menyimpannya ke tabel `EvaluasiSemester`. |
 | **`dbo.sp_UbahStatusAkademikMahasiswa`** | `@NIM`, `@IDTahunAkademik`, `@StatusBaru`, `@Keterangan = NULL` | Mengubah `StatusAkademik` (dan mengisi `TanggalLulus` otomatis jika statusnya `'Lulus'`) pada tabel `Mahasiswa` sekaligus mencatat riwayatnya ke `RiwayatStatusAkademik` secara atomik (`BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK`). |
-| **`dbo.sp_EkstrakDatasetML_BySemester`** | `@BatasSemesterKe INT`, `@HanyaDataTraining BIT = 1` | Mengekstrak fitur dari `dbo.vw_DatasetML_PrediksiKelulusan` hingga batas semester tertentu ditambah fitur turunan `TrenPerubahanIPS` menggunakan *window function* `LAG()`. Jika `@HanyaDataTraining = 1` mengambil data historis berlabel (`TargetKelulusan IS NOT NULL`); jika `0` mengambil data mahasiswa aktif (`TargetKelulusan IS NULL`). |
+| **`dbo.sp_EkstrakDatasetML_BySemester`** | `@BatasSemesterKe INT`, `@HanyaDataTraining BIT = 1` | Mengekstrak fitur dari `dbo.vw_DatasetML_PrediksiKelulusan` hingga batas semester tertentu ditambah fitur turunan `TrenPerubahanIPS` menggunakan *window function* `LAG()`. **Dipanggil langsung secara eksplisit di `backend/main.py`** via `DB_SP_EKSTRAK_ML`: `@HanyaDataTraining = 1` untuk data historis berlabel (*training/testing*) dan `@HanyaDataTraining = 0` untuk data mahasiswa aktif/cuti (*inferensi*). |
 | **`dbo.sp_JalankanSiklusAkhirSemester`** | `@IDTahunAkademik INT`, `@BatasSemesterML INT = 4` | **Master Orkestrator Akhir Semester.** Menyatukan rangkaian proses penutupan semester secara berurutan (melakukan *looping cursor* kelas dengan bobot 100% untuk menjalankan `sp_HitungNilaiAkhirKelas`, dilanjutkan `sp_ProsesEvaluasiSemester`, pembaruan status kelulusan, hingga kesiapan ekstraksi dataset ML). |
 
 ---
@@ -130,9 +130,9 @@ Seluruh pengambilan data pada backend `main.py` **langsung mengonsumsi View SQL 
 
 Di dalam `backend/main.py`, model **Random Forest (`scikit-learn`)** dilatih langsung dari data historis SQL Server saat server menyala (*startup warmup* + *in-memory cache*):
 
-- **Sumber Data**: `dbo.vw_DatasetML_PrediksiKelulusan` + `dbo.vw_TranskripNilaiMahasiswa` + `dbo.vw_DashboardEarlyWarningDO` (dikonfigurasi lewat `backend/.env`).
-- **Fitur Input (16 Fitur Akademik & Demografis)**:
-  `F1_KodeProgramStudi`, `F3_JenisKelamin`, `F4_UsiaSaatMasuk`, `F5_JalurMasuk`, `F6_NilaiSeleksiMasuk`, `F7_IPS`, `F8_IPK`, `F9_SKSKumulatif`, `F10_JumlahMKTidakLulus`, `F11_RataRataNilaiAkhir`, `F12_SKSSemester`, `F13_JumlahMKMengulang`, `F14_RataRataKehadiran`, `F15_TotalSemesterCuti`, `F16_SemesterKe`, `F17_RasioSKSKurikulum`.
+- **Sumber Data**: Stored Procedure `dbo.sp_EkstrakDatasetML_BySemester` (yang membaca `dbo.vw_DatasetML_PrediksiKelulusan` + menghitung `TrenPerubahanIPS`) digabung dengan `dbo.vw_TranskripNilaiMahasiswa` dan `dbo.vw_DashboardEarlyWarningDO` (seluruhnya dikonfigurasi lewat `backend/.env`).
+- **Fitur Input (17 Fitur Akademik & Demografis)**:
+  `F1_KodeProgramStudi`, `F3_JenisKelamin`, `F4_UsiaSaatMasuk`, `F5_JalurMasuk`, `F6_NilaiSeleksiMasuk`, `F7_IPS`, `F8_IPK`, `F9_SKSKumulatif`, `F10_JumlahMKTidakLulus`, `F11_RataRataNilaiAkhir`, `F12_SKSSemester`, `F13_JumlahMKMengulang`, `F14_RataRataKehadiran`, `F15_TotalSemesterCuti`, `F16_SemesterKe`, `F17_RasioSKSKurikulum`, `F18_TrenPerubahanIPS`.
   *(Catatan: `Angkatan` tidak dimasukkan sebagai fitur split agar tidak terjadi kebocoran temporal pada mahasiswa angkatan baru yang belum lulus).*
 - **Kelas Target (`TargetKelulusan`)**: `Lulus Tepat Waktu`, `Lulus Terlambat`, `DO`.
 - **Evaluasi Model**: *Stratified train-test split* `80% / 20%` (`random_state=42`, `n_estimators=200`) yang menghasilkan metrik **Test Accuracy**, **DO Recall**, **Confusion Matrix 3x3**, dan **Top 8 Feature Importance** secara dinamis untuk ditampilkan di dashboard.
@@ -174,6 +174,7 @@ DB_TRUSTED_CONNECTION=yes
 DB_VIEW_DATASET=dbo.vw_DatasetML_PrediksiKelulusan
 DB_VIEW_TRANSKRIP=dbo.vw_TranskripNilaiMahasiswa
 DB_VIEW_EARLY_WARNING=dbo.vw_DashboardEarlyWarningDO
+DB_SP_EKSTRAK_ML=dbo.sp_EkstrakDatasetML_BySemester
 ```
 *(Jika menggunakan SQL Server Authentication seperti user `sa`, ubah `DB_TRUSTED_CONNECTION=no` lalu isi `DB_USERNAME` dan `DB_PASSWORD`.)*
 
