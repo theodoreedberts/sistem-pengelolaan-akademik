@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import re
 from typing import Any, Dict, List, Tuple
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
@@ -24,7 +25,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SIAKAD Predictor SQL & Random Forest Engine", lifespan=lifespan)
+app = FastAPI(title="SIAKAD Predictor SQL View & Random Forest Engine", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -58,7 +59,6 @@ FEATURE_NAMES = [
     "F17_RasioSKSKurikulum",
 ]
 
-# Cache in-memory agar navigasi & refresh dashboard instan
 _ML_CACHE: Dict[str, Any] = {}
 
 
@@ -76,6 +76,28 @@ class SimulationInput(BaseModel):
     mkUlang: int = 0
     cuti: int = 0
     seleksi: float = 80.0
+
+
+def validate_sql_identifier(identifier: str) -> str:
+    cleaned = identifier.strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?", cleaned):
+        raise ValueError(f"Nama view SQL di .env tidak valid: {identifier}")
+    return cleaned
+
+
+def get_view_config() -> Tuple[str, str, str]:
+    view_dataset = os.getenv("DB_VIEW_DATASET", "").strip()
+    view_transkrip = os.getenv("DB_VIEW_TRANSKRIP", "").strip()
+    view_early_warning = os.getenv("DB_VIEW_EARLY_WARNING", "").strip()
+    if not view_dataset or not view_transkrip or not view_early_warning:
+        raise ValueError(
+            "Konfigurasi DB_VIEW_DATASET, DB_VIEW_TRANSKRIP, dan DB_VIEW_EARLY_WARNING wajib diisi di file .env"
+        )
+    return (
+        validate_sql_identifier(view_dataset),
+        validate_sql_identifier(view_transkrip),
+        validate_sql_identifier(view_early_warning),
+    )
 
 
 def get_connection() -> pyodbc.Connection:
@@ -108,8 +130,8 @@ def get_connection() -> pyodbc.Connection:
 
 def featurize_row(r: Dict[str, Any]) -> List[float]:
     sks_kum = float(r.get("SKSKumulatif") or 0.0)
-    total_sks_lulus = float(r.get("TotalSKSLulus") or 144.0)
-    rasio_sks = sks_kum / total_sks_lulus if total_sks_lulus > 0 else (sks_kum / 144.0)
+    rasio_raw = r.get("RasioSKSKurikulum")
+    rasio_sks = float(rasio_raw) if rasio_raw is not None else (sks_kum / 144.0)
     return [
         float(PRODI_MAP.get(str(r.get("KodeProgramStudi") or "TI"), 0)),
         float(JK_MAP.get(str(r.get("JenisKelamin") or "L"), 0)),
@@ -126,7 +148,7 @@ def featurize_row(r: Dict[str, Any]) -> List[float]:
         float(r.get("RataRataKehadiran") or 80.0),
         float(r.get("TotalSemesterCuti") or 0.0),
         float(r.get("SemesterKe") or 4.0),
-        float(rasio_sks),
+        rasio_sks,
     ]
 
 
@@ -157,109 +179,63 @@ def format_proba(clf: RandomForestClassifier, X_vec: np.ndarray) -> List[Dict[st
 
 
 def build_ml_pipeline() -> Dict[str, Any]:
-    eval_query = """
-    WITH MaxSem AS (
-        SELECT NIM, MAX(SemesterKe) AS MaxSemesterTempuh
-        FROM dbo.EvaluasiSemester
-        GROUP BY NIM
-    )
-    SELECT
-        es.IDEvaluasi,
-        es.NIM,
-        es.IDTahunAkademik,
-        m.NamaMahasiswa,
-        m.StatusAkademik,
-        es.SemesterKe,
-        ps.KodeProgramStudi,
-        m.Angkatan,
-        m.JenisKelamin,
-        (m.Angkatan - YEAR(m.TanggalLahir)) AS UsiaSaatMasuk,
-        m.JalurMasuk,
-        CAST(m.NilaiSeleksiMasuk AS FLOAT) AS NilaiSeleksiMasuk,
-        es.SKSSemester,
-        es.SKSKumulatif,
-        kur.TotalSKSLulus,
-        CAST(es.IPS AS FLOAT) AS IPS,
-        CAST(es.IPK AS FLOAT) AS IPK,
-        es.JumlahMKTidakLulus,
-        ta.NomorUrut,
-        ISNULL(d.NamaDosen, 'Dosen Wali Akademik') AS DosenWali,
-        CASE
-            WHEN m.StatusAkademik = 'Lulus' AND ms.MaxSemesterTempuh <= kur.MasaStudiNormal THEN 'Lulus Tepat Waktu'
-            WHEN m.StatusAkademik = 'Lulus' AND ms.MaxSemesterTempuh > kur.MasaStudiNormal THEN 'Lulus Terlambat'
-            WHEN m.StatusAkademik IN ('DO', 'Mengundurkan Diri') THEN 'DO'
-            ELSE NULL
-        END AS TargetKelulusan
-    FROM dbo.EvaluasiSemester es
-    INNER JOIN dbo.Mahasiswa m ON es.NIM = m.NIM
-    INNER JOIN dbo.ProgramStudi ps ON m.IDProgramStudi = ps.IDProgramStudi
-    INNER JOIN dbo.Kurikulum kur ON m.IDKurikulum = kur.IDKurikulum
-    INNER JOIN dbo.TahunAkademik ta ON es.IDTahunAkademik = ta.IDTahunAkademik
-    INNER JOIN MaxSem ms ON ms.NIM = es.NIM
-    LEFT JOIN dbo.Dosen d ON d.IDDosen = m.IDDosenWali
-    """
-
-    akt_query = """
-    SELECT
-        k.NIM,
-        k.IDTahunAkademik,
-        COUNT(CASE WHEN dk.StatusPengambilan = 'Mengulang' THEN 1 END) AS JumlahMKMengulang,
-        AVG(CAST(p.PersentaseKehadiran AS FLOAT)) AS RataRataKehadiran,
-        AVG(CAST(p.NilaiAkhir AS FLOAT)) AS RataRataNilaiAkhir
-    FROM dbo.KRS k
-    INNER JOIN dbo.DetailKRS dk ON k.IDKRS = dk.IDKRS
-    LEFT JOIN dbo.Penilaian p ON dk.IDDetailKRS = p.IDDetailKRS
-    WHERE k.StatusKRS = 'Disetujui'
-    GROUP BY k.NIM, k.IDTahunAkademik
-    OPTION (HASH JOIN)
-    """
-
-    cuti_query = """
-    SELECT rsa.NIM, ta_r.NomorUrut
-    FROM dbo.RiwayatStatusAkademik rsa
-    INNER JOIN dbo.TahunAkademik ta_r ON rsa.IDTahunAkademik = ta_r.IDTahunAkademik
-    WHERE rsa.StatusAkademik = 'Cuti'
-    """
+    view_dataset, view_transkrip, view_early_warning = get_view_config()
 
     with get_connection() as conn:
         cur = conn.cursor()
         cur.execute("SELECT DB_NAME()")
         db_name = cur.fetchone()[0]
 
-        cur.execute(cuti_query)
-        cuti_by_nim: Dict[str, List[int]] = {}
-        for nim_val, nomor_urut in cur.fetchall():
-            cuti_by_nim.setdefault(str(nim_val), []).append(int(nomor_urut))
+        # 1. Tarik dataset fitur & label langsung dari View ML di SQL Server
+        cur.execute(f"SELECT * FROM {view_dataset}")
+        dataset_cols = [c[0] for c in cur.description]
+        all_rows = [dict(zip(dataset_cols, row)) for row in cur.fetchall()]
 
-        cur.execute(akt_query)
-        akt_map: Dict[Tuple[str, int], Tuple[int, float, float]] = {}
-        for nim_val, id_ta, mk_ulang, rata_hadir, rata_nilai in cur.fetchall():
-            akt_map[(str(nim_val), int(id_ta))] = (
-                int(mk_ulang or 0),
-                float(rata_hadir) if rata_hadir is not None else 80.0,
-                float(rata_nilai) if rata_nilai is not None else -1.0,
-            )
+        # 2. Tarik NamaMahasiswa & Rata-rata Nilai Akhir per semester dari View Transkrip
+        cur.execute(
+            f"""
+            SELECT
+                NIM,
+                SemesterKe,
+                MAX(NamaMahasiswa) AS NamaMahasiswa,
+                AVG(CAST(NilaiAkhir AS FLOAT)) AS RataRataNilaiAkhir
+            FROM {view_transkrip}
+            GROUP BY NIM, SemesterKe
+            """
+        )
+        nama_by_nim: Dict[str, str] = {}
+        nilai_by_sem: Dict[Tuple[str, int], float] = {}
+        for nim_val, sem_val, nama_val, rata_nilai in cur.fetchall():
+            nim_s = str(nim_val)
+            if nama_val:
+                nama_by_nim[nim_s] = str(nama_val)
+            if sem_val is not None and rata_nilai is not None:
+                nilai_by_sem[(nim_s, int(sem_val))] = float(rata_nilai)
 
-        cur.execute(eval_query)
-        cols = [c[0] for c in cur.description]
-        all_rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+        # 3. Tarik NamaDosenWali & NamaMahasiswa dari View Early Warning
+        cur.execute(
+            f"SELECT DISTINCT NIM, NamaMahasiswa, NamaDosenWali FROM {view_early_warning}"
+        )
+        dosen_by_nim: Dict[str, str] = {}
+        for nim_val, nama_val, dosen_val in cur.fetchall():
+            nim_s = str(nim_val)
+            if nama_val and nim_s not in nama_by_nim:
+                nama_by_nim[nim_s] = str(nama_val)
+            if dosen_val:
+                dosen_by_nim[nim_s] = str(dosen_val)
 
     for r in all_rows:
         nim_str = str(r["NIM"])
-        id_ta = int(r["IDTahunAkademik"])
-        urut = int(r["NomorUrut"] or 0)
-        cuti_list = cuti_by_nim.get(nim_str, [])
-        r["TotalSemesterCuti"] = sum(1 for u in cuti_list if u <= urut)
+        sem_ke = int(r["SemesterKe"] or 1)
+        ipk_val = float(r["IPK"] or 0.0)
+        r["NamaMahasiswa"] = nama_by_nim.get(nim_str, f"Mahasiswa {nim_str}")
+        r["DosenWali"] = dosen_by_nim.get(nim_str, "Dosen Wali Akademik")
+        r["RataRataNilaiAkhir"] = nilai_by_sem.get((nim_str, sem_ke), ipk_val * 22.5)
 
-        mk_ulang, rata_hadir, rata_nilai = akt_map.get((nim_str, id_ta), (0, 80.0, -1.0))
-        r["JumlahMKMengulang"] = mk_ulang
-        r["RataRataKehadiran"] = rata_hadir
-        r["RataRataNilaiAkhir"] = rata_nilai if rata_nilai >= 0 else float(r["IPK"] or 0.0) * 22.5
-
-    # 1. Train & Evaluate Random Forest pada data berlabel (historis Lulus / DO)
-    labeled_rows = [r for r in all_rows if r["TargetKelulusan"] is not None]
+    # Train & Evaluate Random Forest pada data historis berlabel dari View SQL
+    labeled_rows = [r for r in all_rows if r.get("TargetKelulusan") is not None]
     X_labeled = np.array([featurize_row(r) for r in labeled_rows], dtype=float)
-    y_labeled = np.array([r["TargetKelulusan"] for r in labeled_rows])
+    y_labeled = np.array([str(r["TargetKelulusan"]) for r in labeled_rows])
 
     n_estimators = 200
     X_train, X_test, y_train, y_test = train_test_split(
@@ -274,7 +250,6 @@ def build_ml_pipeline() -> Dict[str, Any]:
     recalls = recall_score(y_test, y_pred, labels=CLASSES, average=None)
     do_recall = round(float(recalls[2]) * 100, 2)
 
-    # Latih model penuh pada seluruh data berlabel untuk inferensi mahasiswa & simulator
     full_clf = RandomForestClassifier(n_estimators=n_estimators, random_state=42)
     full_clf.fit(X_labeled, y_labeled)
 
@@ -285,21 +260,19 @@ def build_ml_pipeline() -> Dict[str, Any]:
         for i in top_indices
     ]
 
-    # 2. Ambil evaluasi semester terbaru per mahasiswa (360 mahasiswa)
+    # Ambil evaluasi semester terbaru per mahasiswa dari View SQL
     latest_by_nim: Dict[str, Dict[str, Any]] = {}
     for r in all_rows:
         nim_str = str(r["NIM"])
         prev = latest_by_nim.get(nim_str)
-        if prev is None or (int(r["SemesterKe"]), int(r["IDEvaluasi"])) > (
-            int(prev["SemesterKe"]),
-            int(prev["IDEvaluasi"]),
-        ):
+        if prev is None or int(r["SemesterKe"] or 0) > int(prev["SemesterKe"] or 0):
             latest_by_nim[nim_str] = r
 
     latest_rows = list(latest_by_nim.values())
+    # Mahasiswa aktif/cuti (TargetKelulusan NULL di View) ditaruh paling atas
     latest_rows.sort(
         key=lambda r: (
-            0 if r["StatusAkademik"] in ("Aktif", "Cuti") else 1,
+            0 if r.get("TargetKelulusan") is None else 1,
             -int(r["Angkatan"] or 0),
             str(r["NIM"]),
         )
@@ -314,7 +287,6 @@ def build_ml_pipeline() -> Dict[str, Any]:
             {
                 "nim": str(r["NIM"]),
                 "nama": str(r["NamaMahasiswa"]),
-                "statusAkademik": str(r["StatusAkademik"]),
                 "prodi": str(r["KodeProgramStudi"]),
                 "angkatan": int(r["Angkatan"] or 2022),
                 "jalur": str(r["JalurMasuk"] or "Reguler"),
@@ -329,13 +301,14 @@ def build_ml_pipeline() -> Dict[str, Any]:
                 "mkUlang": int(r["JumlahMKMengulang"] or 0),
                 "cuti": int(r["TotalSemesterCuti"] or 0),
                 "seleksi": round(float(r["NilaiSeleksiMasuk"] or 75.0), 1),
-                "targetAktual": r["TargetKelulusan"],
+                "targetAktual": r.get("TargetKelulusan"),
                 "mlPred": ml_pred,
             }
         )
 
     ml_analytics = {
         "database": db_name,
+        "sourceView": view_dataset,
         "nEstimators": n_estimators,
         "totalSemesterRows": len(all_rows),
         "labeledRows": len(labeled_rows),
@@ -365,17 +338,26 @@ def ensure_pipeline(force_refresh: bool = False) -> Dict[str, Any]:
 @app.get("/api/health")
 def health_check():
     try:
+        view_dataset, view_transkrip, view_early_warning = get_view_config()
         with get_connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT DB_NAME()")
             db_name = cur.fetchone()[0]
-        return {"status": "connected", "database": db_name}
+        return {
+            "status": "connected",
+            "database": db_name,
+            "views": {
+                "dataset": view_dataset,
+                "transkrip": view_transkrip,
+                "earlyWarning": view_early_warning,
+            },
+        }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Koneksi SQL Server gagal: {exc}")
 
 
 @app.get("/api/students")
-def get_students(refresh: bool = Query(False, description="Latih ulang model & muat ulang dari SQL")):
+def get_students(refresh: bool = Query(False, description="Latih ulang model & muat ulang dari View SQL")):
     try:
         state = ensure_pipeline(force_refresh=refresh)
         return {
@@ -384,7 +366,7 @@ def get_students(refresh: bool = Query(False, description="Latih ulang model & m
             "mlAnalytics": state["mlAnalytics"],
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Gagal mengambil data & melatih model ML: {exc}")
+        raise HTTPException(status_code=500, detail=f"Gagal mengambil data dari View SQL & melatih ML: {exc}")
 
 
 @app.post("/api/simulate")
@@ -401,7 +383,7 @@ def simulate_student(payload: SimulationInput):
             "IPS": payload.ips,
             "IPK": payload.ipk,
             "SKSKumulatif": payload.sks,
-            "TotalSKSLulus": 144,
+            "RasioSKSKurikulum": payload.sks / 144.0,
             "JumlahMKTidakLulus": payload.mkGagal,
             "RataRataNilaiAkhir": payload.rataNilai,
             "SKSSemester": min(24, avg_sks_sem),
