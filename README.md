@@ -5,8 +5,8 @@ Sistem Informasi Akademik terintegrasi **SQL Server (`SistemAkademik`)**, **Fast
 ---
 **Anggota:**
 -Theodore Edbert Suryo - 2572002
--Deven Gerrard Kartamihardja - 2572004
--Justin Gabriel Kristianto - 2572011
+,Deven Gerrard Kartamihardja - 2572004
+,Justin Gabriel Kristianto - 2572011
 
 ## Arsitektur Sistem
 
