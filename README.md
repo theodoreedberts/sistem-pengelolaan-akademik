@@ -1,4 +1,4 @@
-# SIAKAD Predictor — Sistem Peringatan Dini & Prediksi Kelulusan Mahasiswa
+# SIAKAD Predictor - Sistem Peringatan Dini & Prediksi Kelulusan Mahasiswa
 
 Sistem Informasi Akademik terintegrasi **SQL Server (`SistemAkademik`)**, **FastAPI**, **Scikit-Learn Random Forest**, dan **Dashboard Web Interaktif** untuk memantau performa studi mahasiswa, memprediksi ketepatan waktu kelulusan (`Lulus Tepat Waktu`, `Lulus Terlambat`, `DO`), menyusun *Personalized Summary Report*, serta menjalankan simulasi *What-If* secara *real-time*.
 
