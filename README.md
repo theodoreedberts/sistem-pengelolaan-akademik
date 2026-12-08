@@ -3,6 +3,10 @@
 Sistem Informasi Akademik terintegrasi **SQL Server (`SistemAkademik`)**, **FastAPI**, **Scikit-Learn Random Forest**, dan **Dashboard Web Interaktif** untuk memantau performa studi mahasiswa, memprediksi ketepatan waktu kelulusan (`Lulus Tepat Waktu`, `Lulus Terlambat`, `DO`), menyusun *Personalized Summary Report*, serta menjalankan simulasi *What-If* secara *real-time*.
 
 ---
+**Anggota:**
+-Theodore Edbert Suryo - 2572002
+-Deven Gerrard Kartamihardja - 2572004
+-Justin Gabriel Kristianto - 2572011
 
 ## Arsitektur Sistem
 
