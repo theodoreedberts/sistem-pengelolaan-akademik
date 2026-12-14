@@ -1,3 +1,25 @@
+# ============================================================================
+# database/dummy/dashboard.py — STREAMLIT EARLY WARNING DASHBOARD
+# ============================================================================
+# Path File : database/dummy/dashboard.py
+# Peran     : Menampilkan monitoring risiko Drop Out (DO) & Prediksi IPS
+#             mahasiswa secara interaktif memakai Streamlit + Plotly.
+#
+# [SUMBER DATA & ALUR MACHINE LEARNING]
+#   1. View SQL yang dikonsumsi : dbo.vw_DashboardEarlyWarningDO
+#      - Path Definisi View     : database/dummy/08_Create_View.sql
+#      - Pemanggilan            : fungsi load_data() di bawah ini
+#   2. Asal Nilai ProbabilitasDO, KategoriRisiko, & PrediksiIPS:
+#      - Dihitung & disimpan oleh skrip ML offline: database/dummy/train_and_predict.py
+#        (RandomForestClassifier + RandomForestRegressor -> tabel dbo.ModelML & dbo.HasilPrediksi)
+#        yang datasetnya diekstrak lewat SP dbo.sp_EkstrakDatasetML_BySemester
+#        (database/dummy/11_Create_Stored_Procedure.sql).
+#   3. Asal KPI Cards & Grafik Ringkasan di file ini:
+#      - Seluruh KPI (Total Mahasiswa, Risiko DO Tinggi, Rata-Rata IPK Aktual,
+#        Rata-Rata Prediksi IPS), Pie Chart KategoriRisiko, serta Bar Chart
+#        perbandingan mean IPKTerkini vs PrediksiIPS per Prodi dihitung langsung
+#        oleh Pandas dari DataFrame df_filtered hasil View dbo.vw_DashboardEarlyWarningDO.
+# ============================================================================
 import streamlit as st
 import pyodbc
 import pandas as pd
@@ -21,7 +43,9 @@ def load_data():
         f"Trusted_Connection=yes;"
     )
     conn = pyodbc.connect(conn_str)
-    # Mengambil data matang langsung dari View yang sudah dibuat
+    # [PEMANGGILAN VIEW] dbo.vw_DashboardEarlyWarningDO (definisi: database/dummy/08_Create_View.sql)
+    # Data hasil ML di dalam view ini berasal dari dbo.HasilPrediksi yang diisi oleh
+    # database/dummy/train_and_predict.py.
     query = "SELECT * FROM dbo.vw_DashboardEarlyWarningDO ORDER BY ProbabilitasDO DESC"
     df = pd.read_sql(query, conn)
     conn.close()
@@ -89,6 +113,11 @@ if selected_evaluasi != "Semua Status Evaluasi":
 
 # ==========================================
 # RINGKASAN METRIK (KPI CARDS)
+# Sumber perhitungan (Pandas dari df_filtered <- View dbo.vw_DashboardEarlyWarningDO):
+#   - Total Mahasiswa Ditampilkan : len(df_filtered)
+#   - Risiko DO Tinggi            : jumlah baris KategoriRisiko == 'Tinggi' (prob_do >= 0.65 di train_and_predict.py)
+#   - Rata-Rata IPK Aktual        : mean(IPKTerkini) dari dbo.EvaluasiSemester
+#   - Rata-Rata Prediksi IPS      : mean(PrediksiIPS) dari RandomForestRegressor di train_and_predict.py
 # ==========================================
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("Total Mahasiswa Ditampilkan", len(df_filtered))

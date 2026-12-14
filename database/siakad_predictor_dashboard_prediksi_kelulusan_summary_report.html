@@ -1,5 +1,30 @@
 <!DOCTYPE html>
+<!-- ==========================================================================
+     SIAKAD Predictor — Dashboard, Personalized Summary Report, Simulator & ML
+     Path File : database/siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html
+
+     [ARSITEKTUR & ALUR DATA END-TO-END]
+     SQL Server (SistemAkademik):
+       - SP   : dbo.sp_EkstrakDatasetML_BySemester   (database/dummy/11_Create_Stored_Procedure.sql)
+       - View : dbo.vw_DatasetML_PrediksiKelulusan   (database/dummy/08_Create_View.sql)
+       - View : dbo.vw_TranskripNilaiMahasiswa       (database/dummy/08_Create_View.sql)
+       - View : dbo.vw_DashboardEarlyWarningDO       (database/dummy/08_Create_View.sql)
+       - Fn   : dbo.fn_* (09_Create_Function.sql & 01_CreateTables.sql -> dipakai oleh SP)
+       - Trg  : dbo.trg_* (10_Create_Trigger.sql & 01_CreateTables.sql -> otomatis saat DML)
+            │
+            ▼ (konfigurasi via database/.env -> dieksekusi via pyodbc di database/main.py)
+     FastAPI + Scikit-Learn Random Forest Backend (database/main.py, port 8000):
+       - GET  /api/students -> Data mahasiswa terbaru + probabilitas ML (mlPred) + mlAnalytics
+       - POST /api/simulate -> Inferensi live Random Forest (200 trees) untuk Simulator What-If
+            │
+            ▼ (HTTP JSON / Fetch API di <script> bagian bawah file ini)
+     Frontend HTML/JS (file ini):
+       - Tab 1 : 4 KPI Cards, Tabel Evaluasi, & Personalized Summary Report (Cetak PDF)
+       - Tab 2 : Simulator Prediksi (What-If) -> Preview heuristik JS instan + override live ML
+       - Tab 3 : Scatter Plot, Confusion Matrix 3x3, Top 8 Feature Importance, Arsitektur SQL
+     ========================================================================== -->
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +32,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet">
     <script>
         tailwind.config = {
             theme: {
@@ -36,9 +63,11 @@
             font-feature-settings: "cv02", "cv03", "cv04", "cv11";
             -webkit-font-smoothing: antialiased;
         }
+
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
+
         /* Custom Range Slider Styling */
         input[type="range"] {
             -webkit-appearance: none;
@@ -49,6 +78,7 @@
             border-radius: 999px;
             outline: none;
         }
+
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
@@ -61,10 +91,12 @@
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
             transition: transform 0.15s ease, background-color 0.15s ease;
         }
+
         input[type="range"]::-webkit-slider-thumb:hover {
             transform: scale(1.12);
             background: #172554;
         }
+
         input[type="range"]::-moz-range-thumb {
             width: 18px;
             height: 18px;
@@ -74,18 +106,34 @@
             border: 2px solid #FFFFFF;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
         }
+
         /* Subtle entrance animation */
         @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
+
         .animate-enter {
             animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
+
         /* Print optimization */
         @media print {
-            body { background: #FFFFFF !important; }
-            .no-print { display: none !important; }
+            body {
+                background: #FFFFFF !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
             #print-report-area {
                 box-shadow: none !important;
                 border: 1px solid #D4D4D8 !important;
@@ -95,6 +143,7 @@
         }
     </style>
 </head>
+
 <body class="min-h-screen flex flex-col">
 
     <!-- TOP HEADER & CONTEXT BAR -->
@@ -103,32 +152,40 @@
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
                 <!-- Brand Identity -->
                 <div class="flex items-center gap-3.5">
-                    <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-sm">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
                         </svg>
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-ink">SIAKAD Predictor</h1>
-                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
+                            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-ink">SIAKAD
+                                Predictor</h1>
+                            <span
+                                class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
                                 v2.4 Prototype
                             </span>
                         </div>
-                        <p class="text-xs text-zinc-500">Integrasi <span class="font-mono text-zinc-700">SistemAkademik</span> (19 Tabel, 4 View) &amp; Scikit-Learn Random Forest</p>
+                        <p class="text-xs text-zinc-500">Integrasi <span
+                                class="font-mono text-zinc-700">SistemAkademik</span> (19 Tabel, 4 View) &amp;
+                            Scikit-Learn Random Forest</p>
                     </div>
                 </div>
 
                 <!-- Model Telemetry Pill & Navigation Tabs -->
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
+                    <div
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
                         <span class="w-2 h-2 rounded-full bg-emeraldDeep animate-pulse"></span>
                         <span id="hdr-rf-trees" class="font-medium">Random Forest (n=200)</span>
                         <span class="text-emerald-300">|</span>
                         <span id="hdr-rf-acc" class="font-mono font-semibold tabular-nums">Acc: --%</span>
                         <span class="hidden md:inline text-emerald-300">|</span>
-                        <span id="hdr-rf-recall" class="hidden md:inline font-mono font-semibold tabular-nums">DO Recall: --%</span>
+                        <span id="hdr-rf-recall" class="hidden md:inline font-mono font-semibold tabular-nums">DO
+                            Recall: --%</span>
                     </div>
                 </div>
             </div>
@@ -138,21 +195,24 @@
                 <button onclick="switchTab('dashboard')" id="tab-btn-dashboard"
                     class="tab-btn group inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 border-navy text-navy whitespace-nowrap transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                     Dashboard &amp; Summary Report
                 </button>
                 <button onclick="switchTab('simulator')" id="tab-btn-simulator"
                     class="tab-btn group inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-600 hover:text-ink hover:border-zinc-300 whitespace-nowrap transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                     </svg>
                     Simulator Prediksi (What-If)
                 </button>
                 <button onclick="switchTab('analytics')" id="tab-btn-analytics"
                     class="tab-btn group inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-600 hover:text-ink hover:border-zinc-300 whitespace-nowrap transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                     </svg>
                     Analitik ML &amp; Arsitektur SQL
                 </button>
@@ -165,29 +225,42 @@
 
         <!-- =====================================================================
              VIEW 1: DASHBOARD & PERSONALIZED SUMMARY REPORT
+             - Sumber 4 KPI Cards : Dihitung di JS initDashboard() dari hasil
+               GET /api/students (database/main.py -> RandomForestClassifier).
+             - Sumber Summary Report (panel kanan) :
+               * Identitas & nilai akademik -> SQL SP/View via database/main.py
+               * Probabilitas 3 kelas & Status -> RandomForestClassifier.predict_proba()
+                 di database/main.py (format_proba())
+               * Timeline kelulusan, progres SKS (/144), & Rekomendasi -> dihitung di
+                 JS predictStudentOutcome() & buildSummaryReportHTML()
              ===================================================================== -->
         <section id="view-dashboard" class="space-y-6 animate-enter">
             <!-- 4 KPI Cards -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
                 <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Total Sampel Dataset</span>
-                        <span class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">vw_DatasetML_PrediksiKelulusan</span>
+                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Total Sampel
+                            Dataset</span>
+                        <span
+                            class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">vw_DatasetML_PrediksiKelulusan</span>
                     </div>
                     <div class="mt-2.5 flex items-baseline gap-2">
                         <span id="kpi-total" class="text-2xl font-display font-bold text-ink tabular-nums">0</span>
                         <span id="kpi-total-sub" class="text-xs text-zinc-500">Mahasiswa dari Database</span>
                     </div>
-                    <p class="mt-1 text-xs text-zinc-500">Sumber: SQL Server (<span class="font-mono">SistemAkademik</span>)</p>
+                    <p class="mt-1 text-xs text-zinc-500">Sumber: SQL Server (<span
+                            class="font-mono">SistemAkademik</span>)</p>
                 </div>
 
                 <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Lulus Tepat Waktu</span>
+                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Lulus Tepat
+                            Waktu</span>
                         <span class="w-2.5 h-2.5 rounded-full bg-emeraldDeep"></span>
                     </div>
                     <div class="mt-2.5 flex items-baseline gap-2">
-                        <span id="kpi-tepat-pct" class="text-2xl font-display font-bold text-emeraldDeep tabular-nums">0.0%</span>
+                        <span id="kpi-tepat-pct"
+                            class="text-2xl font-display font-bold text-emeraldDeep tabular-nums">0.0%</span>
                         <span id="kpi-tepat-count" class="text-xs font-mono text-zinc-500 tabular-nums">(0 mhs)</span>
                     </div>
                     <p class="mt-1 text-xs text-zinc-500">Proyeksi selesai &le; 8 Semester</p>
@@ -195,11 +268,13 @@
 
                 <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Potensi Terlambat</span>
+                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Potensi
+                            Terlambat</span>
                         <span class="w-2.5 h-2.5 rounded-full bg-amberDeep"></span>
                     </div>
                     <div class="mt-2.5 flex items-baseline gap-2">
-                        <span id="kpi-telat-pct" class="text-2xl font-display font-bold text-amberDeep tabular-nums">0.0%</span>
+                        <span id="kpi-telat-pct"
+                            class="text-2xl font-display font-bold text-amberDeep tabular-nums">0.0%</span>
                         <span id="kpi-telat-count" class="text-xs font-mono text-zinc-500 tabular-nums">(0 mhs)</span>
                     </div>
                     <p class="mt-1 text-xs text-zinc-500">Proyeksi selesai 9–10 Semester</p>
@@ -207,11 +282,13 @@
 
                 <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Peringatan Risiko DO</span>
+                        <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Peringatan Risiko
+                            DO</span>
                         <span class="w-2.5 h-2.5 rounded-full bg-crimsonDeep"></span>
                     </div>
                     <div class="mt-2.5 flex items-baseline gap-2">
-                        <span id="kpi-do-pct" class="text-2xl font-display font-bold text-crimsonDeep tabular-nums">0.0%</span>
+                        <span id="kpi-do-pct"
+                            class="text-2xl font-display font-bold text-crimsonDeep tabular-nums">0.0%</span>
                         <span id="kpi-do-count" class="text-xs font-mono text-zinc-500 tabular-nums">(0 mhs)</span>
                     </div>
                     <p class="mt-1 text-xs text-zinc-500">Memerlukan intervensi Dosen Wali</p>
@@ -222,14 +299,18 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
                 <!-- LEFT PANEL: Student Database Table (7 cols) -->
-                <div class="lg:col-span-7 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden no-print">
+                <div
+                    class="lg:col-span-7 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden no-print">
                     <div class="p-4 border-b border-zinc-200 space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                             <div>
-                                <h2 class="font-display font-bold text-base text-ink">Daftar Hasil Evaluasi Mahasiswa</h2>
-                                <p class="text-xs text-zinc-500">Klik baris mahasiswa untuk membuka <span class="font-medium text-zinc-700">Personalized Summary Report</span></p>
+                                <h2 class="font-display font-bold text-base text-ink">Daftar Hasil Evaluasi Mahasiswa
+                                </h2>
+                                <p class="text-xs text-zinc-500">Klik baris mahasiswa untuk membuka <span
+                                        class="font-medium text-zinc-700">Personalized Summary Report</span></p>
                             </div>
-                            <span id="filtered-count" class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 self-start sm:self-auto">
+                            <span id="filtered-count"
+                                class="text-xs font-mono px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 self-start sm:self-auto">
                                 Memuat data...
                             </span>
                         </div>
@@ -237,10 +318,13 @@
                         <!-- Search & Filter Controls -->
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <div class="sm:col-span-5 relative">
-                                <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none"
+                                    stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                 </svg>
-                                <input type="text" id="search-input" oninput="filterStudents()" placeholder="Cari NIM atau Nama..."
+                                <input type="text" id="search-input" oninput="filterStudents()"
+                                    placeholder="Cari NIM atau Nama..."
                                     class="w-full pl-9 pr-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:bg-white focus:border-navy transition-colors">
                             </div>
                             <div class="sm:col-span-3">
@@ -267,7 +351,8 @@
                     <!-- Responsive Table -->
                     <div class="overflow-x-auto max-h-[640px] overflow-y-auto">
                         <table class="w-full text-left border-collapse">
-                            <thead class="bg-zinc-50/95 sticky top-0 z-10 border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                            <thead
+                                class="bg-zinc-50/95 sticky top-0 z-10 border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                                 <tr>
                                     <th class="py-3 px-3.5">Mahasiswa</th>
                                     <th class="py-3 px-2.5 text-center">Prodi</th>
@@ -285,17 +370,22 @@
                 </div>
 
                 <!-- RIGHT PANEL: Personalized Summary Report Card (5 cols) -->
-                <div id="print-report-area" class="lg:col-span-5 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden sticky top-28">
+                <div id="print-report-area"
+                    class="lg:col-span-5 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden sticky top-28">
                     <!-- Report Top Banner -->
                     <div class="px-5 py-4 bg-zinc-900 text-white flex items-center justify-between">
                         <div>
-                            <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Personalized Summary Report</span>
-                            <h2 class="font-display font-bold text-base mt-0.5">Laporan Proyeksi &amp; Rekomendasi Studi</h2>
+                            <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Personalized
+                                Summary Report</span>
+                            <h2 class="font-display font-bold text-base mt-0.5">Laporan Proyeksi &amp; Rekomendasi Studi
+                            </h2>
                         </div>
                         <button onclick="window.print()" title="Cetak Laporan"
                             class="no-print inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                             </svg>
                             Cetak
                         </button>
@@ -312,23 +402,35 @@
 
         <!-- =====================================================================
              VIEW 2: SIMULATOR PREDIKSI (WHAT-IF ANALYSIS)
+             - Perhitungan berjalan 2 tahap di fungsi JS runSimulation():
+               1. Instan (0ms)   : Heuristik lokal + Softmax di predictStudentOutcome()
+                  agar UI langsung merespons geseran slider & tetap jalan saat API offline.
+               2. Live ML (120ms): Debounced POST http://127.0.0.1:8000/api/simulate
+                  (database/main.py -> simulate_student() -> RandomForestClassifier 200 trees)
+                  yang menimpa probabilitas & status lokal dengan prediksi ML asli.
              ===================================================================== -->
         <section id="view-simulator" class="hidden space-y-6 animate-enter">
             <!-- Preset Banner -->
-            <div class="bg-white rounded-xl border border-zinc-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div
+                class="bg-white rounded-xl border border-zinc-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <h2 class="font-display font-bold text-base sm:text-lg text-ink">Simulator Interaktif Prediksi Kelulusan (What-If Analysis)</h2>
-                    <p class="text-xs sm:text-sm text-zinc-500 mt-0.5">Ubah parameter akademik mahasiswa untuk mensimulasikan perubahan probabilitas kelulusan &amp; rekomendasi studi secara real-time.</p>
+                    <h2 class="font-display font-bold text-base sm:text-lg text-ink">Simulator Interaktif Prediksi
+                        Kelulusan (What-If Analysis)</h2>
+                    <p class="text-xs sm:text-sm text-zinc-500 mt-0.5">Ubah parameter akademik mahasiswa untuk
+                        mensimulasikan perubahan probabilitas kelulusan &amp; rekomendasi studi secara real-time.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-medium text-zinc-500 mr-1">Preset Cepat:</span>
-                    <button onclick="applyPreset('rajin')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emeraldDeep border border-emerald-200 hover:bg-emerald-100 transition-colors">
+                    <button onclick="applyPreset('rajin')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emeraldDeep border border-emerald-200 hover:bg-emerald-100 transition-colors">
                         Mahasiswa Rajin
                     </button>
-                    <button onclick="applyPreset('terlambat')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amberDeep border border-amber-200 hover:bg-amber-100 transition-colors">
+                    <button onclick="applyPreset('terlambat')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amberDeep border border-amber-200 hover:bg-amber-100 transition-colors">
                         Terancam Terlambat
                     </button>
-                    <button onclick="applyPreset('do')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-crimsonDeep border border-rose-200 hover:bg-rose-100 transition-colors">
+                    <button onclick="applyPreset('do')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-crimsonDeep border border-rose-200 hover:bg-rose-100 transition-colors">
                         Risiko Kritis DO
                     </button>
                 </div>
@@ -338,7 +440,8 @@
                 <!-- LEFT: 17-Feature Interactive Sliders (7 cols) -->
                 <div class="lg:col-span-7 bg-white rounded-xl border border-zinc-200 p-5 space-y-5">
                     <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
-                        <h3 class="font-display font-bold text-sm text-ink uppercase tracking-wider">Parameter Input Fitur (F1 – F17)</h3>
+                        <h3 class="font-display font-bold text-sm text-ink uppercase tracking-wider">Parameter Input
+                            Fitur (F1 – F17)</h3>
                         <span class="text-xs font-mono text-zinc-500">Target Lulus: 144 SKS</span>
                     </div>
 
@@ -346,7 +449,8 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         <div>
                             <label class="block text-xs font-medium text-zinc-700 mb-1">F1. Program Studi</label>
-                            <select id="sim-prodi" onchange="runSimulation()" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                            <select id="sim-prodi" onchange="runSimulation()"
+                                class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
                                 <option value="TI">Teknik Informatika (TI)</option>
                                 <option value="SI">Sistem Informasi (SI)</option>
                                 <option value="MN">Manajemen (MN)</option>
@@ -354,7 +458,8 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-zinc-700 mb-1">F5. Jalur Masuk</label>
-                            <select id="sim-jalur" onchange="runSimulation()" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                            <select id="sim-jalur" onchange="runSimulation()"
+                                class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
                                 <option value="Reguler">Reguler</option>
                                 <option value="Mandiri">Mandiri</option>
                                 <option value="Prestasi">Prestasi</option>
@@ -364,7 +469,8 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-zinc-700 mb-1">F2. Angkatan</label>
-                            <select id="sim-angkatan" onchange="runSimulation()" class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                            <select id="sim-angkatan" onchange="runSimulation()"
+                                class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
                                 <option value="2026">2026</option>
                                 <option value="2025">2025</option>
                                 <option value="2024">2024</option>
@@ -384,9 +490,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F8. IPK Kumulatif</label>
-                                <span id="val-ipk" class="text-xs font-mono font-bold text-navy tabular-nums">3.15</span>
+                                <span id="val-ipk"
+                                    class="text-xs font-mono font-bold text-navy tabular-nums">3.15</span>
                             </div>
-                            <input type="range" id="sim-ipk" min="0.00" max="4.00" step="0.05" value="3.15" oninput="runSimulation()">
+                            <input type="range" id="sim-ipk" min="0.00" max="4.00" step="0.05" value="3.15"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>0.00</span><span>Batas DO: 2.00</span><span>4.00</span>
                             </div>
@@ -396,9 +504,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F7. IPS Semester Terakhir</label>
-                                <span id="val-ips" class="text-xs font-mono font-bold text-navy tabular-nums">3.20</span>
+                                <span id="val-ips"
+                                    class="text-xs font-mono font-bold text-navy tabular-nums">3.20</span>
                             </div>
-                            <input type="range" id="sim-ips" min="0.00" max="4.00" step="0.05" value="3.20" oninput="runSimulation()">
+                            <input type="range" id="sim-ips" min="0.00" max="4.00" step="0.05" value="3.20"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>0.00</span><span>2.00</span><span>4.00</span>
                             </div>
@@ -408,9 +518,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F14. Rata-rata Kehadiran (%)</label>
-                                <span id="val-hadir" class="text-xs font-mono font-bold text-navy tabular-nums">88%</span>
+                                <span id="val-hadir"
+                                    class="text-xs font-mono font-bold text-navy tabular-nums">88%</span>
                             </div>
-                            <input type="range" id="sim-hadir" min="40" max="100" step="1" value="88" oninput="runSimulation()">
+                            <input type="range" id="sim-hadir" min="40" max="100" step="1" value="88"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>40%</span><span>Min Syarat: 75%</span><span>100%</span>
                             </div>
@@ -420,9 +532,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F11. Rata-rata Nilai Akhir</label>
-                                <span id="val-nilai" class="text-xs font-mono font-bold text-navy tabular-nums">79</span>
+                                <span id="val-nilai"
+                                    class="text-xs font-mono font-bold text-navy tabular-nums">79</span>
                             </div>
-                            <input type="range" id="sim-nilai" min="20" max="100" step="1" value="79" oninput="runSimulation()">
+                            <input type="range" id="sim-nilai" min="20" max="100" step="1" value="79"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>20</span><span>60</span><span>100</span>
                             </div>
@@ -432,9 +546,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F9. SKS Kumulatif Lulus</label>
-                                <span id="val-sks" class="text-xs font-mono font-bold text-navy tabular-nums">80 SKS</span>
+                                <span id="val-sks" class="text-xs font-mono font-bold text-navy tabular-nums">80
+                                    SKS</span>
                             </div>
-                            <input type="range" id="sim-sks" min="0" max="144" step="2" value="80" oninput="runSimulation()">
+                            <input type="range" id="sim-sks" min="0" max="144" step="2" value="80"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>0</span><span>72</span><span>144 SKS</span>
                             </div>
@@ -444,9 +560,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">Posisi Evaluasi Semester</label>
-                                <span id="val-sem" class="text-xs font-mono font-bold text-navy tabular-nums">Semester 4</span>
+                                <span id="val-sem" class="text-xs font-mono font-bold text-navy tabular-nums">Semester
+                                    4</span>
                             </div>
-                            <input type="range" id="sim-sem" min="2" max="10" step="1" value="4" oninput="runSimulation()">
+                            <input type="range" id="sim-sem" min="2" max="10" step="1" value="4"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>Sem 2</span><span>Sem 6</span><span>Sem 10</span>
                             </div>
@@ -456,9 +574,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F10. Jumlah MK Tidak Lulus</label>
-                                <span id="val-gagal" class="text-xs font-mono font-bold text-crimsonDeep tabular-nums">0 MK</span>
+                                <span id="val-gagal" class="text-xs font-mono font-bold text-crimsonDeep tabular-nums">0
+                                    MK</span>
                             </div>
-                            <input type="range" id="sim-gagal" min="0" max="10" step="1" value="0" oninput="runSimulation()">
+                            <input type="range" id="sim-gagal" min="0" max="10" step="1" value="0"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>0 MK</span><span>5 MK</span><span>10 MK</span>
                             </div>
@@ -468,9 +588,11 @@
                         <div class="p-3 rounded-lg bg-zinc-50/70 border border-zinc-200/80">
                             <div class="flex justify-between items-center mb-1.5">
                                 <label class="text-xs font-semibold text-zinc-800">F15. Jumlah Semester Cuti</label>
-                                <span id="val-cuti" class="text-xs font-mono font-bold text-zinc-800 tabular-nums">0 Sem</span>
+                                <span id="val-cuti" class="text-xs font-mono font-bold text-zinc-800 tabular-nums">0
+                                    Sem</span>
                             </div>
-                            <input type="range" id="sim-cuti" min="0" max="4" step="1" value="0" oninput="runSimulation()">
+                            <input type="range" id="sim-cuti" min="0" max="4" step="1" value="0"
+                                oninput="runSimulation()">
                             <div class="flex justify-between text-[10px] font-mono text-zinc-400 mt-1">
                                 <span>0</span><span>2</span><span>4 Sem</span>
                             </div>
@@ -479,9 +601,11 @@
                 </div>
 
                 <!-- RIGHT: Live Simulation Result Card (5 cols) -->
-                <div class="lg:col-span-5 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden sticky top-28">
+                <div
+                    class="lg:col-span-5 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden sticky top-28">
                     <div class="px-5 py-4 bg-navy text-white">
-                        <span class="text-[10px] font-mono uppercase tracking-widest text-blue-200">Live Random Forest Inference</span>
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-blue-200">Live Random Forest
+                            Inference</span>
                         <h3 class="font-display font-bold text-base mt-0.5">Hasil Simulasi &amp; Proyeksi Studi</h3>
                     </div>
                     <div id="simulator-output-content" class="p-5 space-y-5">
@@ -492,7 +616,12 @@
         </section>
 
         <!-- =====================================================================
-             VIEW 3: ANALITIK ML & ARSITEKTUR 11 TABEL SQL SERVER
+             VIEW 3: ANALITIK ML & ARSITEKTUR SQL SERVER
+             - Scatter Plot (Kehadiran vs IPK) : di-plot di JS renderAnalyticsCharts()
+               dari studentsData (hasil GET /api/students -> database/main.py).
+             - Confusion Matrix 3x3, Test Accuracy, DO Recall, & Top 8 Feature Importance:
+               diambil dari payload.mlAnalytics hasil evaluasi 80/20 stratified split
+               RandomForestClassifier di database/main.py -> build_ml_pipeline().
              ===================================================================== -->
         <section id="view-analytics" class="hidden space-y-6 animate-enter">
             <!-- Charts Grid -->
@@ -502,30 +631,40 @@
                 <div class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between">
                     <div>
                         <h3 class="font-display font-bold text-sm text-ink">1. Scatter Plot: Kehadiran vs IPK</h3>
-                        <p class="text-xs text-zinc-500 mt-0.5">Distribusi klaster mahasiswa dengan garis ambang batas kampus</p>
+                        <p class="text-xs text-zinc-500 mt-0.5">Distribusi klaster mahasiswa dengan garis ambang batas
+                            kampus</p>
                     </div>
                     <div class="my-4 relative">
                         <svg id="scatter-svg" viewBox="0 0 360 250" class="w-full h-auto overflow-visible">
                             <!-- Grid & Axes rendered via JS -->
                         </svg>
-                        <div id="scatter-tooltip" class="hidden absolute pointer-events-none bg-zinc-900 text-white text-[11px] font-mono px-2.5 py-1.5 rounded-lg shadow-md z-20"></div>
+                        <div id="scatter-tooltip"
+                            class="hidden absolute pointer-events-none bg-zinc-900 text-white text-[11px] font-mono px-2.5 py-1.5 rounded-lg shadow-md z-20">
+                        </div>
                     </div>
-                    <div class="flex flex-wrap items-center justify-center gap-3 pt-2 border-t border-zinc-100 text-[11px]">
-                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emeraldDeep"></span>Tepat Waktu</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amberDeep"></span>Terlambat</span>
-                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-crimsonDeep"></span>DO</span>
+                    <div
+                        class="flex flex-wrap items-center justify-center gap-3 pt-2 border-t border-zinc-100 text-[11px]">
+                        <span class="inline-flex items-center gap-1.5"><span
+                                class="w-2.5 h-2.5 rounded-full bg-emeraldDeep"></span>Tepat Waktu</span>
+                        <span class="inline-flex items-center gap-1.5"><span
+                                class="w-2.5 h-2.5 rounded-full bg-amberDeep"></span>Terlambat</span>
+                        <span class="inline-flex items-center gap-1.5"><span
+                                class="w-2.5 h-2.5 rounded-full bg-crimsonDeep"></span>DO</span>
                     </div>
                 </div>
 
                 <!-- Chart 2: 3x3 Confusion Matrix -->
                 <div class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between">
                     <div>
-                        <h3 id="cm-title" class="font-display font-bold text-sm text-ink">2. Confusion Matrix (Data Test SQL)</h3>
-                        <p class="text-xs text-zinc-500 mt-0.5">Evaluasi akurasi klasifikasi 3 kelas dari data historis <span class="font-mono">SistemAkademik</span></p>
+                        <h3 id="cm-title" class="font-display font-bold text-sm text-ink">2. Confusion Matrix (Data Test
+                            SQL)</h3>
+                        <p class="text-xs text-zinc-500 mt-0.5">Evaluasi akurasi klasifikasi 3 kelas dari data historis
+                            <span class="font-mono">SistemAkademik</span></p>
                     </div>
 
                     <div class="my-4">
-                        <div class="text-[11px] font-semibold text-center text-zinc-500 mb-2">Prediksi Model Random Forest (Scikit-Learn)</div>
+                        <div class="text-[11px] font-semibold text-center text-zinc-500 mb-2">Prediksi Model Random
+                            Forest (Scikit-Learn)</div>
                         <div class="grid grid-cols-4 gap-1.5 text-center items-center">
                             <div></div>
                             <div class="text-[11px] font-semibold text-zinc-600">Tepat Waktu</div>
@@ -534,21 +673,37 @@
 
                             <!-- Row 1 -->
                             <div class="text-[11px] font-semibold text-zinc-600 text-right pr-2">Tepat Waktu</div>
-                            <div id="cm-0-0" class="py-4 rounded-lg bg-navy text-white font-mono font-bold text-base tabular-nums">-</div>
-                            <div id="cm-0-1" class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">-</div>
-                            <div id="cm-0-2" class="py-4 rounded-lg bg-zinc-50 text-zinc-400 font-mono text-sm tabular-nums">-</div>
+                            <div id="cm-0-0"
+                                class="py-4 rounded-lg bg-navy text-white font-mono font-bold text-base tabular-nums">-
+                            </div>
+                            <div id="cm-0-1"
+                                class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">
+                                -</div>
+                            <div id="cm-0-2"
+                                class="py-4 rounded-lg bg-zinc-50 text-zinc-400 font-mono text-sm tabular-nums">-</div>
 
                             <!-- Row 2 -->
                             <div class="text-[11px] font-semibold text-zinc-600 text-right pr-2">Terlambat</div>
-                            <div id="cm-1-0" class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">-</div>
-                            <div id="cm-1-1" class="py-4 rounded-lg bg-navy text-white font-mono font-bold text-base tabular-nums">-</div>
-                            <div id="cm-1-2" class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">-</div>
+                            <div id="cm-1-0"
+                                class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">
+                                -</div>
+                            <div id="cm-1-1"
+                                class="py-4 rounded-lg bg-navy text-white font-mono font-bold text-base tabular-nums">-
+                            </div>
+                            <div id="cm-1-2"
+                                class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">
+                                -</div>
 
                             <!-- Row 3 -->
                             <div class="text-[11px] font-semibold text-zinc-600 text-right pr-2">Aktual DO</div>
-                            <div id="cm-2-0" class="py-4 rounded-lg bg-zinc-50 text-zinc-400 font-mono text-sm tabular-nums">-</div>
-                            <div id="cm-2-1" class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">-</div>
-                            <div id="cm-2-2" class="py-4 rounded-lg bg-crimsonDeep text-white font-mono font-bold text-base tabular-nums">-</div>
+                            <div id="cm-2-0"
+                                class="py-4 rounded-lg bg-zinc-50 text-zinc-400 font-mono text-sm tabular-nums">-</div>
+                            <div id="cm-2-1"
+                                class="py-4 rounded-lg bg-blue-50 text-zinc-700 font-mono font-medium text-sm tabular-nums">
+                                -</div>
+                            <div id="cm-2-2"
+                                class="py-4 rounded-lg bg-crimsonDeep text-white font-mono font-bold text-base tabular-nums">
+                                -</div>
                         </div>
                     </div>
 
@@ -568,7 +723,8 @@
                 <div class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between">
                     <div>
                         <h3 class="font-display font-bold text-sm text-ink">3. Top 8 Feature Importance</h3>
-                        <p class="text-xs text-zinc-500 mt-0.5">Bobot pengaruh fitur asli hasil training model pada SQL Server</p>
+                        <p class="text-xs text-zinc-500 mt-0.5">Bobot pengaruh fitur asli hasil training model pada SQL
+                            Server</p>
                     </div>
 
                     <div id="feature-importance-bars" class="my-4 space-y-2.5">
@@ -583,12 +739,17 @@
 
             <!-- 19-Table SQL Server Architecture Overview -->
             <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-zinc-100">
+                <div
+                    class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-zinc-100">
                     <div>
-                        <h3 class="font-display font-bold text-base text-ink">Arsitektur Skema Database (<span class="font-mono text-navy">SistemAkademik</span>) &amp; Pipeline ML</h3>
-                        <p class="text-xs text-zinc-500 mt-0.5">Skema ternormalisasi di SQL Server yang diekstrak melalui <span class="font-mono">vw_DatasetML_PrediksiKelulusan</span> &amp; <span class="font-mono">sp_EkstrakDatasetML_BySemester</span></p>
+                        <h3 class="font-display font-bold text-base text-ink">Arsitektur Skema Database (<span
+                                class="font-mono text-navy">SistemAkademik</span>) &amp; Pipeline ML</h3>
+                        <p class="text-xs text-zinc-500 mt-0.5">Skema ternormalisasi di SQL Server yang diekstrak
+                            melalui <span class="font-mono">vw_DatasetML_PrediksiKelulusan</span> &amp; <span
+                                class="font-mono">sp_EkstrakDatasetML_BySemester</span></p>
                     </div>
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-semibold bg-blue-50 text-navy border border-blue-200 self-start sm:self-auto">
+                    <span
+                        class="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-semibold bg-blue-50 text-navy border border-blue-200 self-start sm:self-auto">
                         19 Tabel + 4 Views + 6 SP + 5 FN
                     </span>
                 </div>
@@ -596,40 +757,60 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                     <!-- Group A -->
                     <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/90">
-                        <div class="text-xs font-bold uppercase tracking-wider text-navy mb-2.5">A. Data Master &amp; Kurikulum (6 Tabel)</div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-navy mb-2.5">A. Data Master &amp;
+                            Kurikulum (6 Tabel)</div>
                         <ul class="space-y-1.5 text-xs font-mono text-zinc-700">
-                            <li class="flex justify-between"><span>1. ProgramStudi</span><span class="text-zinc-400">TI, SI, MN</span></li>
-                            <li class="flex justify-between"><span>2. Dosen</span><span class="text-zinc-400">PK: IDDosen</span></li>
-                            <li class="flex justify-between"><span>3. Mahasiswa</span><span class="text-zinc-400">PK: NIM (400)</span></li>
-                            <li class="flex justify-between"><span>4. MataKuliah</span><span class="text-zinc-400">PK: KodeMK</span></li>
-                            <li class="flex justify-between"><span>5. Kurikulum</span><span class="text-zinc-400">PK: IDKurikulum</span></li>
-                            <li class="flex justify-between"><span>6. KurikulumDetail</span><span class="text-zinc-400">Prasyarat &amp; SKS</span></li>
+                            <li class="flex justify-between"><span>1. ProgramStudi</span><span class="text-zinc-400">TI,
+                                    SI, MN</span></li>
+                            <li class="flex justify-between"><span>2. Dosen</span><span class="text-zinc-400">PK:
+                                    IDDosen</span></li>
+                            <li class="flex justify-between"><span>3. Mahasiswa</span><span class="text-zinc-400">PK:
+                                    NIM (400)</span></li>
+                            <li class="flex justify-between"><span>4. MataKuliah</span><span class="text-zinc-400">PK:
+                                    KodeMK</span></li>
+                            <li class="flex justify-between"><span>5. Kurikulum</span><span class="text-zinc-400">PK:
+                                    IDKurikulum</span></li>
+                            <li class="flex justify-between"><span>6. KurikulumDetail</span><span
+                                    class="text-zinc-400">Prasyarat &amp; SKS</span></li>
                         </ul>
                     </div>
 
                     <!-- Group B -->
                     <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/90">
-                        <div class="text-xs font-bold uppercase tracking-wider text-emeraldDeep mb-2.5">B. Aktivitas &amp; Evaluasi (7 Tabel)</div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-emeraldDeep mb-2.5">B. Aktivitas
+                            &amp; Evaluasi (7 Tabel)</div>
                         <ul class="space-y-1.5 text-xs font-mono text-zinc-700">
-                            <li class="flex justify-between"><span>7. TahunAkademik</span><span class="text-zinc-400">PK: IDTahunAkademik</span></li>
-                            <li class="flex justify-between"><span>8. KelasKuliah</span><span class="text-zinc-400">PK: IDKelas</span></li>
-                            <li class="flex justify-between"><span>9. DosenPengampu</span><span class="text-zinc-400">PK: IDPengampu</span></li>
-                            <li class="flex justify-between"><span>10. KRS &amp; 11. DetailKRS</span><span class="text-zinc-400">Ambil MK</span></li>
-                            <li class="flex justify-between"><span>12. EvaluasiSemester</span><span class="text-zinc-400">2.197 Baris</span></li>
-                            <li class="flex justify-between"><span>13. RiwayatStatusAkademik</span><span class="text-zinc-400">Cuti/Aktif/DO</span></li>
+                            <li class="flex justify-between"><span>7. TahunAkademik</span><span
+                                    class="text-zinc-400">PK: IDTahunAkademik</span></li>
+                            <li class="flex justify-between"><span>8. KelasKuliah</span><span class="text-zinc-400">PK:
+                                    IDKelas</span></li>
+                            <li class="flex justify-between"><span>9. DosenPengampu</span><span
+                                    class="text-zinc-400">PK: IDPengampu</span></li>
+                            <li class="flex justify-between"><span>10. KRS &amp; 11. DetailKRS</span><span
+                                    class="text-zinc-400">Ambil MK</span></li>
+                            <li class="flex justify-between"><span>12. EvaluasiSemester</span><span
+                                    class="text-zinc-400">2.197 Baris</span></li>
+                            <li class="flex justify-between"><span>13. RiwayatStatusAkademik</span><span
+                                    class="text-zinc-400">Cuti/Aktif/DO</span></li>
                         </ul>
                     </div>
 
                     <!-- Group C -->
                     <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200/90">
-                        <div class="text-xs font-bold uppercase tracking-wider text-amberDeep mb-2.5">C. Penilaian &amp; ML (6 Tabel + 4 View)</div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-amberDeep mb-2.5">C. Penilaian &amp;
+                            ML (6 Tabel + 4 View)</div>
                         <ul class="space-y-1.5 text-xs font-mono text-zinc-700">
-                            <li class="flex justify-between"><span>14. KomponenPenilaian</span><span class="text-zinc-400">Master Bobot</span></li>
-                            <li class="flex justify-between"><span>15. KomponenKelas</span><span class="text-zinc-400">Bobot Kelas</span></li>
-                            <li class="flex justify-between"><span>16. Penilaian &amp; 17. Detail</span><span class="text-zinc-400">Nilai &amp; Hadir</span></li>
-                            <li class="flex justify-between"><span>18. ModelML &amp; 19. HasilPrediksi</span><span class="text-zinc-400">ML Store</span></li>
+                            <li class="flex justify-between"><span>14. KomponenPenilaian</span><span
+                                    class="text-zinc-400">Master Bobot</span></li>
+                            <li class="flex justify-between"><span>15. KomponenKelas</span><span
+                                    class="text-zinc-400">Bobot Kelas</span></li>
+                            <li class="flex justify-between"><span>16. Penilaian &amp; 17. Detail</span><span
+                                    class="text-zinc-400">Nilai &amp; Hadir</span></li>
+                            <li class="flex justify-between"><span>18. ModelML &amp; 19. HasilPrediksi</span><span
+                                    class="text-zinc-400">ML Store</span></li>
                             <li class="pt-1.5 mt-1.5 border-t border-zinc-200 text-zinc-600 font-sans">
-                                <strong>Pipeline Aktif:</strong> <span class="font-mono text-[11px]">Scikit-Learn RandomForest</span> dilatih langsung dari data historis SQL.
+                                <strong>Pipeline Aktif:</strong> <span class="font-mono text-[11px]">Scikit-Learn
+                                    RandomForest</span> dilatih langsung dari data historis SQL.
                             </li>
                         </ul>
                     </div>
@@ -641,7 +822,8 @@
 
     <!-- FOOTER -->
     <footer class="bg-white border-t border-zinc-200 py-4 mt-8 no-print">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+        <div
+            class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
             <div>Prototipe Sistem Informasi Akademik &amp; Prediksi Kelulusan — Basis Data &amp; Machine Learning</div>
             <div class="font-mono">SQL Server (T-SQL) &rarr; Random Forest (Scikit-Learn)</div>
         </div>
@@ -655,18 +837,40 @@
         let mlAnalytics = null;
         let simDebounceTimer = null;
 
-        // 2. RANDOM FOREST INFERENCE (Scikit-Learn Backend + Advisory Timeline Engine)
+        // =========================================================================
+        // 2. MESIN PERHITUNGAN SUMMARY REPORT & SIMULATOR PREDIKSI
+        //    (Scikit-Learn ML Backend + Local Heuristic Fallback + Timeline & Saran)
+        // =========================================================================
+        // Fungsi ini digunakan oleh DUA fitur sekaligus:
+        //   A) Tab 1 (Summary Report) -> dipanggil di initDashboard() dengan s.mlPred
+        //      yang berasal dari GET /api/students (database/main.py -> format_proba()).
+        //   B) Tab 2 (Simulator What-If) -> dipanggil 2x di runSimulation():
+        //      1. Tanpa mlOverride -> masuk blok `else` (rumus heuristik + Softmax lokal JS)
+        //      2. Dengan mlOverride -> memakai respons asli POST /api/simulate (database/main.py)
         function predictStudentOutcome(s, mlOverride = null) {
             const realML = mlOverride || s.mlPred;
             let probTepat, probTelat, probDO, status;
 
             if (realML) {
+                // [SUMBER 1: PREDIKSI ASLI MACHINE LEARNING (SCIKIT-LEARN RANDOM FOREST)]
+                // Nilai probTepat, probTelat, probDO, & status berasal dari:
+                //   - database/main.py -> format_proba(full_clf, X) -> clf.predict_proba()
+                //   - Dataset training dari SP dbo.sp_EkstrakDatasetML_BySemester
+                //     (database/dummy/11_Create_Stored_Procedure.sql -> View vw_DatasetML_PrediksiKelulusan)
                 probTepat = Number(realML.probTepat);
                 probTelat = Number(realML.probTelat);
                 probDO = Number(realML.probDO);
                 status = realML.status;
             } else {
-                // Fallback lokal instan saat slider baru digeser sebelum respons /api/simulate tiba
+                // [SUMBER 2: FALLBACK HEURISTIK + SOFTMAX LOKAL DI BROWSER (KHUSUS SIMULATOR)]
+                // Dipakai sesaat ketika slider digeser sebelum respons POST /api/simulate tiba
+                // (atau sebagai cadangan jika server FastAPI database/main.py sedang offline).
+                // Langkah hitung:
+                //   1. Normalisasi 0..1 untuk rataNilai (40..95), hadir (50..100), IPK & IPS (1.2..4.0),
+                //      serta sksRatio = sks / (sem * 19).
+                //   2. Hitung skor linear berbobot (scoreOnTime, scoreDO, scoreLate) + penalti mkGagal & cuti.
+                //   3. Penyesuaian ekstrem (IPK < 2.00 / hadir < 68 -> dorong DO; IPK >= 3.25 & hadir >= 86 -> dorong Tepat Waktu).
+                //   4. Konversi skor ke probabilitas (%) memakai Softmax dengan temperatur T = 14: exp(score / 14).
                 const normNilai = Math.min(1, Math.max(0, (s.rataNilai - 40) / 55));
                 const normHadir = Math.min(1, Math.max(0, (s.hadir - 50) / 50));
                 const normIPK = Math.min(1, Math.max(0, (s.ipk - 1.2) / 2.8));
@@ -700,7 +904,15 @@
                 else if (probDO >= probTepat && probDO >= probTelat) status = "DO";
             }
 
-            // Timeline Calculation
+            // [PERHITUNGAN ESTIMASI TIMELINE KELULUSAN — RULE-BASED DI CLIENT JS]
+            // Bagian ini TIDAK berasal dari SQL/ML, melainkan dihitung deterministik di browser:
+            //   - targetSKS    = 144 (standar kelulusan S1)
+            //   - sisaSKS      = max(0, 144 - s.sks)
+            //   - avgSksPerSem = max(12, s.sks / max(1, s.sem))
+            //   - estSisaSem   = ceil(sisaSKS / avgSksPerSem)
+            //   - Tepat Waktu  -> 8 Semester (Juli, angkatan + 4)
+            //   - Terlambat    -> clamp(9..12, sem + estSisaSem), Januari (ganjil) / Juli (genap)
+            //   - DO           -> Peringatan Kritis pada Evaluasi Sem (s.sem + 1)
             const targetSKS = 144;
             const sisaSKS = Math.max(0, targetSKS - s.sks);
             const avgSksPerSem = Math.max(12, s.sks / Math.max(1, s.sem));
@@ -727,7 +939,9 @@
                 timelineDesc = `Berisiko tinggi Drop Out (DO) jika tidak dilakukan perbaikan nilai & kehadiran segera.`;
             }
 
-            // Personalized Recommendations
+            // [PERHITUNGAN REKOMENDASI TINDAKAN PERSONAL — RULE-BASED DI CLIENT JS]
+            // Dihasilkan otomatis dari kombinasi ambang batas akademik:
+            //   hadir < 75%, mkGagal > 0, ipk < 2.50 / < 3.00, cuti > 0, dan status === "DO".
             const saran = [];
             if (s.hadir < 75) {
                 saran.push(`Tingkatkan kehadiran kuliah (saat ini ${s.hadir.toFixed(1)}%, di bawah syarat minimal 75% untuk mengikuti UAS).`);
@@ -763,7 +977,16 @@
             };
         }
 
-        // 3. RENDER HELPER FOR PERSONALIZED SUMMARY REPORT HTML
+        // =========================================================================
+        // 3. RENDERER PERSONALIZED SUMMARY REPORT & HASIL SIMULATOR
+        //    Asal tiap bagian kartu Summary Report:
+        //      - Identitas & Metrik (IPK, IPS, Kehadiran, MK Gagal, SKS, DosenWali):
+        //          * Mode Dashboard : dari GET /api/students (database/main.py <- SQL SP & 3 View)
+        //          * Mode Simulator : dari input slider UI (runSimulation())
+        //      - Probabilitas 3 Kelas & Status: dari pred (RandomForestClassifier di database/main.py)
+        //      - Progres SKS (%)  : sksPercent = min(100, round((s.sks / 144) * 100)) [hitung lokal JS]
+        //      - Timeline & Saran : dari pred.timelineTitle/Desc & pred.saran [hitung lokal JS]
+        // =========================================================================
         function buildSummaryReportHTML(s, pred, isSimulator = false) {
             let badgeClass = "bg-emerald-50 text-emeraldDeep border-emerald-200";
             let statusIcon = "✓";
@@ -1053,6 +1276,17 @@
             runSimulation();
         }
 
+        // =========================================================================
+        // [SIMULATOR PREDIKSI — ALUR PERHITUNGAN WHAT-IF ANALYSIS]
+        //   1. Membaca seluruh nilai dropdown & slider UI ke objek `simData`.
+        //   2. Tahap Instan (0ms)   : memanggil predictStudentOutcome(simData) tanpa mlOverride
+        //      -> menggunakan rumus heuristik + Softmax lokal di browser agar UI responsif.
+        //   3. Tahap Live ML (120ms): menembak POST http://127.0.0.1:8000/api/simulate
+        //      (endpoint simulate_student() di database/main.py) -> menjalankan inferensi
+        //      Scikit-Learn RandomForestClassifier (200 trees) pada 17 fitur -> hasilnya
+        //      (mlRes) diteruskan sebagai mlOverride ke predictStudentOutcome(simData, mlRes)
+        //      untuk memperbarui kartu Hasil Simulasi dengan probabilitas ML asli.
+        // =========================================================================
         function runSimulation() {
             const simData = {
                 prodi: document.getElementById("sim-prodi").value,
@@ -1102,7 +1336,14 @@
             }, 120);
         }
 
-        // 6. ANALYTICS VISUALIZATIONS (SCATTER PLOT, CONFUSION MATRIX & FEATURE IMPORTANCE)
+        // =========================================================================
+        // 6. VISUALISASI ANALITIK ML (TAB 3)
+        //    - Scatter Plot (Kehadiran vs IPK) : dihitung dari `studentsData` (hasil GET /api/students)
+        //    - Header Telemetry, Confusion Matrix 3x3, Test Accuracy, DO Recall, &
+        //      Top 8 Feature Importance : langsung dari `mlAnalytics` yang dihitung
+        //      oleh Scikit-Learn RandomForestClassifier (80/20 stratified split) di
+        //      database/main.py -> build_ml_pipeline().
+        // =========================================================================
         function renderAnalyticsCharts() {
             // A. Scatter Plot SVG
             const svg = document.getElementById("scatter-svg");
@@ -1224,7 +1465,21 @@
             document.getElementById("scatter-tooltip").classList.add("hidden");
         }
 
-        // 7. INITIALIZE DASHBOARD (FETCH DARI FASTAPI -> SQL SERVER DB_SistemAkademik)
+        // =========================================================================
+        // 7. INISIALISASI DASHBOARD & PERHITUNGAN 4 KPI CARDS
+        //    Alur data:
+        //      1. Fetch GET http://127.0.0.1:8000/api/students (database/main.py -> get_students())
+        //         yang datanya ditarik dari SQL Server lewat:
+        //           - SP   dbo.sp_EkstrakDatasetML_BySemester (database/dummy/11_Create_Stored_Procedure.sql)
+        //           - View dbo.vw_DatasetML_PrediksiKelulusan (database/dummy/08_Create_View.sql)
+        //           - View dbo.vw_TranskripNilaiMahasiswa     (database/dummy/08_Create_View.sql)
+        //           - View dbo.vw_DashboardEarlyWarningDO     (database/dummy/08_Create_View.sql)
+        //      2. Setiap baris mahasiswa (`s`) diproses lewat predictStudentOutcome(s)
+        //         yang memakai s.mlPred (probabilitas Random Forest dari backend) dan
+        //         menambahkan perhitungan timeline + rekomendasi personal di sisi JS.
+        //      3. 4 KPI Cards dihitung di bawah ini dari distribusi s.pred.status:
+        //         (countTepat/total)*100, (countTelat/total)*100, (countDO/total)*100.
+        // =========================================================================
         async function initDashboard() {
             const tbody = document.getElementById("student-table-body");
             const reportBox = document.getElementById("summary-report-content");
@@ -1312,4 +1567,5 @@
         });
     </script>
 </body>
+
 </html>

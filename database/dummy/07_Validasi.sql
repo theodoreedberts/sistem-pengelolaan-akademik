@@ -24,6 +24,10 @@ SELECT 'ModelML (diisi saat training)', COUNT(*) FROM dbo.ModelML UNION ALL
 SELECT 'HasilPrediksi (diisi saat prediksi)', COUNT(*) FROM dbo.HasilPrediksi;
 
 -- 2. Total bobot komponen per kelas harus 100. Harapan: 0 baris
+--    [PEMANGGILAN FUNCTION] dbo.fn_TotalBobotKelas(IDKelas)
+--    - Didefinisikan di : database/dummy/01_CreateTables.sql
+--    - Tujuan di sini   : Memverifikasi seluruh kelas hasil seeding (03_Data_Kelas.sql)
+--                         memiliki total bobot komponen tepat 100%.
 SELECT IDKelas, dbo.fn_TotalBobotKelas(IDKelas) AS TotalBobot
 FROM dbo.KelasKuliah WHERE dbo.fn_TotalBobotKelas(IDKelas) <> 100;
 

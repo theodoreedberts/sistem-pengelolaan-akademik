@@ -1,3 +1,36 @@
+# ============================================================================
+# database/dummy/train_and_predict.py — PIPELINE MACHINE LEARNING BATCH (OFFLINE)
+# ============================================================================
+# Path File : database/dummy/train_and_predict.py
+# Peran     : Melatih 2 model Machine Learning dari data SQL Server lalu menyimpan
+#             metadata model dan hasil prediksinya kembali ke tabel SQL Server
+#             (dbo.ModelML & dbo.HasilPrediksi) agar bisa dibaca oleh View
+#             dbo.vw_DashboardEarlyWarningDO dan Streamlit Dashboard.
+#
+# [OBJEK SQL YANG DIPAKAI DI FILE INI]
+#   1. Stored Procedure : dbo.sp_EkstrakDatasetML_BySemester
+#      - Definisi SQL   : database/dummy/11_Create_Stored_Procedure.sql
+#      - View di balik  : dbo.vw_DatasetML_PrediksiKelulusan (database/dummy/08_Create_View.sql)
+#      - Pemakaian      : Dipanggil 2x di Bagian 2 (BATAS_SEMESTER = 4):
+#                         * @HanyaDataTraining = 1 -> df_train (data historis berlabel)
+#                         * @HanyaDataTraining = 0 -> df_infer (mahasiswa aktif/cuti)
+#   2. Tabel Target Output:
+#      - dbo.ModelML       (definisi: database/dummy/01_CreateTables.sql) -> MERGE akurasi & versi
+#      - dbo.HasilPrediksi (definisi: database/dummy/01_CreateTables.sql) -> MERGE ProbabilitasDO,
+#                          KategoriRisiko ('Tinggi'/'Sedang'/'Rendah'), PrediksiIPS
+#   3. Konsumen Hasil Prediksi:
+#      - View dbo.vw_DashboardEarlyWarningDO (database/dummy/08_Create_View.sql)
+#      - Streamlit Dashboard (database/dummy/dashboard.py)
+#      - Backend FastAPI (database/main.py -> mengambil NamaDosenWali via vw_DashboardEarlyWarningDO)
+#
+# [RINGKASAN 2 MODEL MACHINE LEARNING DI FILE INI]
+#   - Model 1 (Klasifikasi Risiko DO / Kelulusan):
+#     Pipeline(ColumnTransformer[OneHotEncoder + passthrough] -> RandomForestClassifier(n_estimators=100))
+#     Target: TargetKelulusan ('Lulus Tepat Waktu', 'Lulus Terlambat', 'DO') -> ambil P(kelas='DO')
+#   - Model 2 (Regresi Prediksi IPS Semester Berikutnya):
+#     Pipeline(ColumnTransformer[OneHotEncoder + passthrough] -> RandomForestRegressor(n_estimators=100))
+#     Target: IPS_Berikutnya = groupby("NIM")["IPS"].shift(-1) -> hasil di-clip 0.00..4.00
+# ============================================================================
 import pyodbc
 import pandas as pd
 import numpy as np
@@ -27,6 +60,9 @@ cursor = conn.cursor()
 
 # ==========================================
 # 2. EKSTRAKSI DATASET DARI STORED PROCEDURE
+#    [PEMANGGILAN SP] dbo.sp_EkstrakDatasetML_BySemester
+#    - Path Definisi SP   : database/dummy/11_Create_Stored_Procedure.sql
+#    - Path View di balik : database/dummy/08_Create_View.sql (dbo.vw_DatasetML_PrediksiKelulusan)
 # ==========================================
 BATAS_SEMESTER = 4  # Prediksi berdasarkan data hingga semester 4
 
@@ -86,7 +122,10 @@ preprocessor = ColumnTransformer(
 )
 
 # ==========================================
-# 4. PELATIHAN MODEL 1: KLASIFIKASI RISIKO DO
+# 4. PELATIHAN MODEL 1: KLASIFIKASI RISIKO DO (RandomForestClassifier)
+#    - Split 80% train / 20% test (random_state=42), n_estimators=100.
+#    - Output probabilitas kelas 'DO' dipakai di Bagian 7 untuk mengisi kolom
+#      dbo.HasilPrediksi.ProbabilitasDO dan dbo.HasilPrediksi.KategoriRisiko.
 # ==========================================
 X = df_train[semua_fitur]
 y_class = df_train[
@@ -109,7 +148,10 @@ akurasi_do = round(accuracy_score(y_test, model_do.predict(X_test)) * 100, 2)
 print(f"Model Klasifikasi Kelulusan/DO berhasil dilatih. Akurasi: {akurasi_do}%")
 
 # ==========================================
-# 5. PELATIHAN MODEL 2: PREDIKSI IPS BERIKUTNYA
+# 5. PELATIHAN MODEL 2: PREDIKSI IPS BERIKUTNYA (RandomForestRegressor)
+#    - Target dibuat dengan menggeser (shift -1) IPS per NIM berdasarkan urutan SemesterKe.
+#    - Output prediksi IPS dipakai di Bagian 7 untuk mengisi dbo.HasilPrediksi.PrediksiIPS
+#      yang divisualisasikan di Streamlit (database/dummy/dashboard.py).
 # ==========================================
 # Buat target IPS semester berikutnya dengan menggeser (shift) IPS per NIM
 df_train_sorted = df_train.sort_values(["NIM", "SemesterKe"]).copy()
@@ -163,7 +205,13 @@ cursor.execute(
 id_model = cursor.fetchone()[0]
 
 # ==========================================
-# 7. PREDIKSI DATA MAHASISWA & SIMPAN KE HasilPrediksi
+# 7. PREDIKSI DATA MAHASISWA & SIMPAN KE dbo.HasilPrediksi
+#    Aturan klasifikasi KategoriRisiko (sesuai CHECK constraint di 01_CreateTables.sql):
+#      - prob_do >= 0.65 -> 'Tinggi'
+#      - prob_do >= 0.35 -> 'Sedang'
+#      - prob_do <  0.35 -> 'Rendah'
+#    Data yang disimpan di sini langsung tampil di View dbo.vw_DashboardEarlyWarningDO
+#    (database/dummy/08_Create_View.sql) dan Streamlit (database/dummy/dashboard.py).
 # ==========================================
 # Ambil IDTahunAkademik yang sedang aktif untuk pencatatan prediksi
 cursor.execute(

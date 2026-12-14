@@ -1,3 +1,27 @@
+/* ============================================================================
+   09_Create_Function.sql — DEFINISI 4 SCALAR FUNCTION DATABASE SistemAkademik
+   Path File : database/dummy/09_Create_Function.sql
+   (Catatan: 1 scalar function tambahan dbo.fn_TotalBobotKelas berada di
+    database/dummy/01_CreateTables.sql)
+
+   Ringkasan Pemakaian Function:
+     1. dbo.fn_KonversiNilaiHuruf     -> 11_Create_Stored_Procedure.sql (sp_HitungNilaiAkhirKelas), 12_Testing.sql
+     2. dbo.fn_HitungBobotMutu        -> 11_Create_Stored_Procedure.sql (sp_HitungNilaiAkhirKelas), 12_Testing.sql
+     3. dbo.fn_CekTotalBobotKelas     -> 11_Create_Stored_Procedure.sql (sp_HitungNilaiAkhirKelas &
+                                         sp_JalankanSiklusAkhirSemester), 12_Testing.sql
+     4. dbo.fn_HitungSKSKumulatifLulus-> 11_Create_Stored_Procedure.sql (sp_ProsesEvaluasiSemester), 12_Testing.sql
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   [FUNCTION 1] dbo.fn_KonversiNilaiHuruf(@NilaiAkhir DECIMAL(5,2)) -> VARCHAR(2)
+   - Path Definisi : database/dummy/09_Create_Function.sql
+   - Fungsi        : Mengonversi nilai angka skala 0-100 ke Nilai Huruf mutu
+                     (>=80: A, >=73: B+, >=67: B, >=61: C+, >=55: C, >=41: D, <41: E).
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_HitungNilaiAkhirKelas
+          (mengisi kolom Penilaian.NilaiHuruf & sebagai input dbo.fn_HitungBobotMutu).
+       2. database/dummy/12_Testing.sql (uji pemanggilan scalar function).
+   ---------------------------------------------------------------------------- */
 -- 1. Function Konversi Nilai Angka ke Nilai Huruf
 CREATE OR ALTER FUNCTION dbo.fn_KonversiNilaiHuruf
 (
@@ -22,6 +46,16 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [FUNCTION 2] dbo.fn_HitungBobotMutu(@NilaiHuruf VARCHAR(2)) -> DECIMAL(3,2)
+   - Path Definisi : database/dummy/09_Create_Function.sql
+   - Fungsi        : Mengonversi Nilai Huruf menjadi Bobot Mutu (skala 0.00-4.00)
+                     sebagai dasar perhitungan IPS dan IPK mahasiswa.
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_HitungNilaiAkhirKelas
+          (mengisi kolom Penilaian.BobotMutu saat kalkulasi nilai akhir kelas).
+       2. database/dummy/12_Testing.sql (uji pemanggilan scalar function).
+   ---------------------------------------------------------------------------- */
 -- 2. Function Konversi Nilai Huruf ke Bobot Mutu
 CREATE OR ALTER FUNCTION dbo.fn_HitungBobotMutu
 (
@@ -46,6 +80,18 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [FUNCTION 3] dbo.fn_CekTotalBobotKelas(@IDKelas INT) -> BIT
+   - Path Definisi : database/dummy/09_Create_Function.sql
+   - Fungsi        : Memvalidasi apakah total bobot komponen penilaian pada tabel
+                     dbo.KomponenKelas untuk @IDKelas tepat = 100.00% (return 1=valid, 0=tidak).
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_HitungNilaiAkhirKelas
+          (validasi sebelum menghitung NilaiAkhir kelas).
+       2. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_JalankanSiklusAkhirSemester
+          (filter cursor cur_Kelas agar hanya kelas dengan bobot 100% yang diproses).
+       3. database/dummy/12_Testing.sql (uji pemanggilan scalar function).
+   ---------------------------------------------------------------------------- */
 -- 3. Function Validasi Total Bobot Komponen Kelas (= 100%)
 CREATE OR ALTER FUNCTION dbo.fn_CekTotalBobotKelas
 (
@@ -67,6 +113,18 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [FUNCTION 4] dbo.fn_HitungSKSKumulatifLulus(@NIM VARCHAR(15), @NomorUrutTA INT) -> INT
+   - Path Definisi : database/dummy/09_Create_Function.sql
+   - Fungsi        : Menghitung total SKS mata kuliah berstatus 'Lulus' dari
+                     seluruh KRS berstatus 'Disetujui' sampai periode NomorUrut <= @NomorUrutTA.
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_ProsesEvaluasiSemester
+          (dipanggil di CTE RekapKumulatif untuk mengisi EvaluasiSemester.SKSKumulatif,
+          yang selanjutnya menjadi fitur ML F9_SKSKumulatif & F17_RasioSKSKurikulum
+          pada dbo.vw_DatasetML_PrediksiKelulusan dan Summary Report frontend).
+       2. database/dummy/12_Testing.sql (uji pemanggilan scalar function).
+   ---------------------------------------------------------------------------- */
 -- 4. Function Hitung Total SKS Kumulatif Lulus Mahasiswa
 CREATE OR ALTER FUNCTION dbo.fn_HitungSKSKumulatifLulus
 (

@@ -340,7 +340,22 @@ CREATE INDEX IX_Riwayat_NIM              ON dbo.RiwayatStatusAkademik (NIM, IDTa
 CREATE INDEX IX_Evaluasi_TA              ON dbo.EvaluasiSemester (IDTahunAkademik);
 GO
 
-/* ===== Validasi bobot komponen (tahap 1: trigger, tahap 2: function) ===== */
+/* ============================================================================
+   VALIDASI BOBOT KOMPONEN KELAS (SCALAR FUNCTION & TRIGGER TAHAP AWAL)
+   File Definisi : database/dummy/01_CreateTables.sql
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   [FUNCTION] dbo.fn_TotalBobotKelas(@IDKelas INT) -> DECIMAL(6,2)
+   - Path Definisi : database/dummy/01_CreateTables.sql
+   - Fungsi        : Menghitung total penjumlahan bobot (SUM(Bobot)) komponen
+                     penilaian pada tabel dbo.KomponenKelas untuk satu kelas.
+   - Dipakai di    :
+       1. database/dummy/07_Validasi.sql (cek integritas data dummy: memastikan
+          tidak ada kelas yang total bobot komponennya <> 100).
+   - Catatan       : Versi validasi boolean (BIT = 1 jika tepat 100%) tersedia di
+                     dbo.fn_CekTotalBobotKelas (database/dummy/09_Create_Function.sql).
+   ---------------------------------------------------------------------------- */
 CREATE FUNCTION dbo.fn_TotalBobotKelas (@IDKelas INT)
 RETURNS DECIMAL(6,2)
 AS
@@ -349,6 +364,19 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [TRIGGER] dbo.trg_KomponenKelas_MaxBobot
+   - Path Definisi : database/dummy/01_CreateTables.sql
+   - Tabel & Event : ON dbo.KomponenKelas AFTER INSERT, UPDATE
+   - Fungsi        : Validasi tahap awal agar total SUM(Bobot) komponen penilaian
+                     dalam satu kelas tidak melebihi 100%. Jika > 100, transaksi
+                     otomatis di-ROLLBACK.
+   - Terpicu saat  : Setiap INSERT/UPDATE pada tabel dbo.KomponenKelas (misal
+                     saat seeding di database/dummy/03_Data_Kelas.sql atau input
+                     bobot komponen kelas oleh dosen/admin).
+   - Catatan       : Fungsionalitasnya sejalan dengan dbo.trg_ValidasiTotalBobotKomponen
+                     di database/dummy/10_Create_Trigger.sql.
+   ---------------------------------------------------------------------------- */
 CREATE TRIGGER dbo.trg_KomponenKelas_MaxBobot
 ON dbo.KomponenKelas
 AFTER INSERT, UPDATE

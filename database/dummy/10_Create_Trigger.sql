@@ -1,3 +1,32 @@
+/* ============================================================================
+   10_Create_Trigger.sql — DEFINISI 4 TRIGGER DATABASE SistemAkademik
+   Path File : database/dummy/10_Create_Trigger.sql
+   (Catatan: 1 trigger tambahan dbo.trg_KomponenKelas_MaxBobot berada di
+    database/dummy/01_CreateTables.sql)
+
+   Mekanisme Pemakaian Trigger:
+     Trigger TIDAK dipanggil secara eksplisit oleh Python/JS, melainkan berjalan
+     OTOMATIS oleh SQL Server saat event INSERT/UPDATE terjadi pada tabel target
+     (baik melalui Stored Procedure maupun query DML langsung).
+
+   Ringkasan Pemicu (Trigger Points):
+     1. dbo.trg_ValidasiTotalBobotKomponen -> otomatis saat INSERT/UPDATE dbo.KomponenKelas
+     2. dbo.trg_AutoCreatePenilaian        -> otomatis saat INSERT dbo.DetailKRS (mis. lewat sp_AjukanDetailKRS)
+     3. dbo.trg_ValidasiBatasSKS_KRS       -> otomatis saat INSERT/UPDATE dbo.DetailKRS (mis. lewat sp_AjukanDetailKRS)
+     4. dbo.trg_CatatRiwayatStatusOtomatis -> otomatis saat UPDATE StatusAkademik dbo.Mahasiswa
+                                              (mis. lewat sp_UbahStatusAkademikMahasiswa / sp_JalankanSiklusAkhirSemester)
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   [TRIGGER 1] dbo.trg_ValidasiTotalBobotKomponen
+   - Path Definisi : database/dummy/10_Create_Trigger.sql
+   - Tabel & Event : ON dbo.KomponenKelas AFTER INSERT, UPDATE
+   - Fungsi        : Mencegah total SUM(Bobot) komponen penilaian pada satu
+                     kelas melebihi 100.00%. Jika melanggar, RAISERROR & ROLLBACK.
+   - Terpicu saat  : DML INSERT/UPDATE ke tabel dbo.KomponenKelas (contohnya saat
+                     pengaturan bobot Tugas/UTS/UAS per kelas atau seeding data
+                     di database/dummy/03_Data_Kelas.sql).
+   ---------------------------------------------------------------------------- */
 -- 1. Trigger Validasi Total Bobot Komponen Kelas Tidak Melebihi 100%
 CREATE OR ALTER TRIGGER dbo.trg_ValidasiTotalBobotKomponen
 ON dbo.KomponenKelas
@@ -21,6 +50,20 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [TRIGGER 2] dbo.trg_AutoCreatePenilaian
+   - Path Definisi : database/dummy/10_Create_Trigger.sql
+   - Tabel & Event : ON dbo.DetailKRS AFTER INSERT
+   - Fungsi        : Membuat baris header awal di dbo.Penilaian secara otomatis
+                     (NilaiAkhir=0.00, NilaiHuruf='E', BobotMutu=0.00,
+                     PersentaseKehadiran=0.00, StatusKelulusan='Tidak Lulus')
+                     setiap kali mahasiswa mengambil mata kuliah di DetailKRS.
+   - Terpicu saat  :
+       1. Eksekusi SP dbo.sp_AjukanDetailKRS (database/dummy/11_Create_Stored_Procedure.sql,
+          bagian INSERT INTO dbo.DetailKRS).
+       2. Pengujian SP di database/dummy/12_Testing.sql (EXEC dbo.sp_AjukanDetailKRS).
+       3. Setiap INSERT manual ke tabel dbo.DetailKRS.
+   ---------------------------------------------------------------------------- */
 -- 2. Trigger Pembuatan Otomatis Header Penilaian Saat Tambah DetailKRS
 CREATE OR ALTER TRIGGER dbo.trg_AutoCreatePenilaian
 ON dbo.DetailKRS
@@ -51,6 +94,19 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [TRIGGER 3] dbo.trg_ValidasiBatasSKS_KRS
+   - Path Definisi : database/dummy/10_Create_Trigger.sql
+   - Tabel & Event : ON dbo.DetailKRS AFTER INSERT, UPDATE
+   - Fungsi        : Menjaga aturan batas maksimal pengambilan 24 SKS dalam satu
+                     IDKRS per semester. Jika SUM(mk.SKS) > 24, transaksi langsung
+                     di-ROLLBACK.
+   - Terpicu saat  :
+       1. Eksekusi SP dbo.sp_AjukanDetailKRS (database/dummy/11_Create_Stored_Procedure.sql,
+          bagian INSERT INTO dbo.DetailKRS).
+       2. Pengujian SP di database/dummy/12_Testing.sql (EXEC dbo.sp_AjukanDetailKRS).
+       3. Setiap INSERT/UPDATE manual ke tabel dbo.DetailKRS.
+   ---------------------------------------------------------------------------- */
 -- 3. Trigger Validasi Batas Maksimal Pengambilan 24 SKS per Semester
 CREATE OR ALTER TRIGGER dbo.trg_ValidasiBatasSKS_KRS
 ON dbo.DetailKRS
@@ -76,6 +132,23 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [TRIGGER 4] dbo.trg_CatatRiwayatStatusOtomatis
+   - Path Definisi : database/dummy/10_Create_Trigger.sql
+   - Tabel & Event : ON dbo.Mahasiswa AFTER UPDATE (khusus kolom StatusAkademik)
+   - Fungsi        : Audit trail otomatis. Bila kolom StatusAkademik berubah,
+                     otomatis menyisipkan riwayat ('StatusLama -> StatusBaru') ke
+                     dbo.RiwayatStatusAkademik pada TahunAkademik aktif (IsAktif=1).
+                     Data riwayat status 'Cuti' ini ikut dihitung menjadi fitur ML
+                     TotalSemesterCuti di dbo.vw_DatasetML_PrediksiKelulusan.
+   - Terpicu saat  :
+       1. Eksekusi SP dbo.sp_UbahStatusAkademikMahasiswa
+          (database/dummy/11_Create_Stored_Procedure.sql, saat UPDATE dbo.Mahasiswa).
+       2. Secara tidak langsung oleh SP dbo.sp_JalankanSiklusAkhirSemester
+          (saat meluluskan mahasiswa otomatis via sp_UbahStatusAkademikMahasiswa).
+       3. Pengujian SP di database/dummy/12_Testing.sql.
+       4. Setiap UPDATE dbo.Mahasiswa SET StatusAkademik = ... secara langsung.
+   ---------------------------------------------------------------------------- */
 -- 4. Trigger Pencatatan Otomatis Riwayat Perubahan Status Akademik
 CREATE OR ALTER TRIGGER dbo.trg_CatatRiwayatStatusOtomatis
 ON dbo.Mahasiswa

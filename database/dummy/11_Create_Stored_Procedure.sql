@@ -1,3 +1,35 @@
+/* ============================================================================
+   11_Create_Stored_Procedure.sql — DEFINISI 6 STORED PROCEDURE SistemAkademik
+   Path File : database/dummy/11_Create_Stored_Procedure.sql
+
+   Peta Pemakaian Seluruh Stored Procedure:
+     1. dbo.sp_AjukanDetailKRS              -> 12_Testing.sql (memicu Trigger 2 & 3 di 10_Create_Trigger.sql)
+     2. dbo.sp_HitungNilaiAkhirKelas        -> sp_JalankanSiklusAkhirSemester (file ini), 12_Testing.sql
+                                               (memanggil 3 Function di 09_Create_Function.sql)
+     3. dbo.sp_ProsesEvaluasiSemester       -> sp_JalankanSiklusAkhirSemester (file ini), 12_Testing.sql
+                                               (memanggil 1 Function di 09_Create_Function.sql)
+     4. dbo.sp_UbahStatusAkademikMahasiswa  -> sp_JalankanSiklusAkhirSemester (file ini), 12_Testing.sql
+                                               (memicu Trigger 4 di 10_Create_Trigger.sql)
+     5. dbo.sp_EkstrakDatasetML_BySemester  -> database/main.py (via database/.env DB_SP_EKSTRAK_ML),
+                                               database/dummy/train_and_predict.py,
+                                               sp_JalankanSiklusAkhirSemester (file ini), 12_Testing.sql
+                                               (membaca View 3 di 08_Create_View.sql)
+     6. dbo.sp_JalankanSiklusAkhirSemester  -> 12_Testing.sql (Master Orkestrator SP 2, 3, 4, 5)
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 1] dbo.sp_AjukanDetailKRS(@IDKRS INT, @IDKelas INT)
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Menangani pengajuan mata kuliah ke dbo.DetailKRS dengan validasi
+                     eksistensi KRS & kelas, validasi kuota kelas, cek prasyarat MK
+                     (dbo.KurikulumDetail.KodeMKPrasyarat), serta penentuan otomatis
+                     StatusPengambilan ('Mengulang', 'Perbaikan', atau 'Baru').
+   - Trigger yang otomatis terpicu saat INSERT INTO dbo.DetailKRS (baris bawah):
+       * dbo.trg_AutoCreatePenilaian  (database/dummy/10_Create_Trigger.sql)
+       * dbo.trg_ValidasiBatasSKS_KRS (database/dummy/10_Create_Trigger.sql)
+   - Dipakai di    :
+       1. database/dummy/12_Testing.sql (EXEC dbo.sp_AjukanDetailKRS)
+   ---------------------------------------------------------------------------- */
 -- 1. SP Pengajuan Detail KRS (Validasi Kuota, Prasyarat, & Status Pengambilan)
 CREATE OR ALTER PROCEDURE dbo.sp_AjukanDetailKRS
     @IDKRS INT,
@@ -89,11 +121,29 @@ BEGIN
     ELSE
         SET @StatusPengambilan = 'Baru';
 
+    -- [MEMICU TRIGGER OTOMATIS] INSERT ke dbo.DetailKRS akan langsung menjalankan:
+    --   1. dbo.trg_AutoCreatePenilaian  (database/dummy/10_Create_Trigger.sql) -> buat baris awal dbo.Penilaian
+    --   2. dbo.trg_ValidasiBatasSKS_KRS (database/dummy/10_Create_Trigger.sql) -> cek total SKS <= 24
     INSERT INTO dbo.DetailKRS (IDKRS, IDKelas, StatusPengambilan)
     VALUES (@IDKRS, @IDKelas, @StatusPengambilan);
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 2] dbo.sp_HitungNilaiAkhirKelas(@IDKelas INT)
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Menghitung NilaiAkhir = SUM(Nilai * Bobot / 100.0) seluruh
+                     mahasiswa dalam satu kelas, mengonversi ke NilaiHuruf &
+                     BobotMutu, serta menetapkan StatusKelulusan ('Lulus' jika
+                     NilaiAkhir >= 55.00 AND PersentaseKehadiran >= 75.00).
+   - Function yang dipanggil di dalam SP ini (database/dummy/09_Create_Function.sql):
+       * dbo.fn_CekTotalBobotKelas(@IDKelas)
+       * dbo.fn_KonversiNilaiHuruf(kn.NilaiAkhirHitung)
+       * dbo.fn_HitungBobotMutu(...)
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_JalankanSiklusAkhirSemester
+       2. database/dummy/12_Testing.sql (EXEC dbo.sp_HitungNilaiAkhirKelas)
+   ---------------------------------------------------------------------------- */
 -- 2. SP Perhitungan Nilai Akhir, Huruf, Bobot, & Status Kelulusan Kelas
 CREATE OR ALTER PROCEDURE dbo.sp_HitungNilaiAkhirKelas
     @IDKelas INT
@@ -101,6 +151,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    -- [PEMANGGILAN FUNCTION] dbo.fn_CekTotalBobotKelas (database/dummy/09_Create_Function.sql)
     IF dbo.fn_CekTotalBobotKelas(@IDKelas) = 0
     BEGIN
         RAISERROR('Gagal: Total bobot komponen penilaian pada kelas ID %d belum tepat 100%%.', 16, 1, @IDKelas);
@@ -122,6 +173,7 @@ BEGIN
     UPDATE p
     SET 
         p.NilaiAkhir = kn.NilaiAkhirHitung,
+        -- [PEMANGGILAN FUNCTION] dbo.fn_KonversiNilaiHuruf & dbo.fn_HitungBobotMutu (database/dummy/09_Create_Function.sql)
         p.NilaiHuruf = dbo.fn_KonversiNilaiHuruf(kn.NilaiAkhirHitung),
         p.BobotMutu = dbo.fn_HitungBobotMutu(dbo.fn_KonversiNilaiHuruf(kn.NilaiAkhirHitung)),
         p.StatusKelulusan = CASE 
@@ -133,6 +185,21 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 3] dbo.sp_ProsesEvaluasiSemester(@IDTahunAkademik INT)
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Merekap evaluasi akhir semester seluruh mahasiswa dengan KRS
+                     'Disetujui' (SKSSemester, IPS, SKSKumulatif, IPK, JumlahMKTidakLulus,
+                     dan StatusEvaluasi: 'Terancam DO' / 'Peringatan' / 'Normal') lalu
+                     menyimpannya (MERGE/UPSERT) ke tabel dbo.EvaluasiSemester.
+                     Hasil tabel dbo.EvaluasiSemester ini menjadi fondasi fitur ML
+                     pada dbo.vw_DatasetML_PrediksiKelulusan (08_Create_View.sql).
+   - Function yang dipanggil di dalam SP ini (database/dummy/09_Create_Function.sql):
+       * dbo.fn_HitungSKSKumulatifLulus(rs.NIM, @NomorUrutTA)
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_JalankanSiklusAkhirSemester
+       2. database/dummy/12_Testing.sql (EXEC dbo.sp_ProsesEvaluasiSemester)
+   ---------------------------------------------------------------------------- */
 -- 3. SP Rekapitulasi Evaluasi Akademik Akhir Semester (IPS, IPK, SKS, Status)
 CREATE OR ALTER PROCEDURE dbo.sp_ProsesEvaluasiSemester
     @IDTahunAkademik INT
@@ -174,6 +241,7 @@ BEGIN
             rs.SKSSemester,
             rs.IPS,
             rs.JumlahMKTidakLulus,
+            -- [PEMANGGILAN FUNCTION] dbo.fn_HitungSKSKumulatifLulus (database/dummy/09_Create_Function.sql)
             dbo.fn_HitungSKSKumulatifLulus(rs.NIM, @NomorUrutTA) AS SKSKumulatif,
             ISNULL(kum.IPK, 0.00) AS IPK,
             kur.MinIPKLulus,
@@ -226,6 +294,19 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 4] dbo.sp_UbahStatusAkademikMahasiswa(...)
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Memperbarui StatusAkademik (dan TanggalLulus jika 'Lulus')
+                     pada dbo.Mahasiswa serta mencatat riwayatnya ke
+                     dbo.RiwayatStatusAkademik dalam transaksi atomik (TRY/CATCH).
+   - Trigger yang otomatis terpicu saat UPDATE dbo.Mahasiswa:
+       * dbo.trg_CatatRiwayatStatusOtomatis (database/dummy/10_Create_Trigger.sql)
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_JalankanSiklusAkhirSemester
+          (meluluskan mahasiswa yang memenuhi TotalSKSLulus & MinIPKLulus).
+       2. database/dummy/12_Testing.sql (EXEC dbo.sp_UbahStatusAkademikMahasiswa)
+   ---------------------------------------------------------------------------- */
 -- 4. SP Pembaruan Status Akademik & Pencatatan Riwayat Status
 CREATE OR ALTER PROCEDURE dbo.sp_UbahStatusAkademikMahasiswa
     @NIM VARCHAR(15),
@@ -239,6 +320,8 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
+        -- [MEMICU TRIGGER OTOMATIS] UPDATE StatusAkademik pada dbo.Mahasiswa memicu
+        -- dbo.trg_CatatRiwayatStatusOtomatis (database/dummy/10_Create_Trigger.sql).
         UPDATE dbo.Mahasiswa
         SET 
             StatusAkademik = @StatusBaru,
@@ -263,6 +346,32 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 5] dbo.sp_EkstrakDatasetML_BySemester  [SP UTAMA MACHINE LEARNING]
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Mengekstrak dataset fitur Machine Learning hingga @BatasSemesterKe
+                     dari View dbo.vw_DatasetML_PrediksiKelulusan sekaligus menghitung
+                     fitur turunan TrenPerubahanIPS memakai window function LAG().
+                     * @HanyaDataTraining = 1 -> data berlabel (TargetKelulusan IS NOT NULL)
+                       untuk training & evaluasi model Random Forest.
+                     * @HanyaDataTraining = 0 -> data mahasiswa aktif/cuti (TargetKelulusan IS NULL)
+                       untuk inferensi / prediksi kelulusan.
+   - View yang dikonsumsi SP ini:
+       * dbo.vw_DatasetML_PrediksiKelulusan (database/dummy/08_Create_View.sql)
+   - Dipakai di    :
+       1. database/.env (didaftarkan sebagai variabel DB_SP_EKSTRAK_ML)
+       2. database/main.py -> build_ml_pipeline()
+          (dipanggil 2x: @HanyaDataTraining=1 & @HanyaDataTraining=0 dengan
+           @BatasSemesterKe=14 untuk melatih RandomForestClassifier 200 trees
+           yang menyuplai GET /api/students & POST /api/simulate -> Frontend HTML)
+       3. database/main.py -> health_check() (GET /api/health)
+       4. database/dummy/train_and_predict.py
+          (dipanggil 2x: @BatasSemesterKe=4, @HanyaDataTraining=1 & 0 untuk
+           melatih RandomForestClassifier & RandomForestRegressor batch ->
+           disimpan ke dbo.ModelML & dbo.HasilPrediksi -> Streamlit dashboard.py)
+       5. database/dummy/11_Create_Stored_Procedure.sql -> dbo.sp_JalankanSiklusAkhirSemester
+       6. database/dummy/12_Testing.sql (EXEC dbo.sp_EkstrakDatasetML_BySemester)
+   ---------------------------------------------------------------------------- */
 -- 5. SP Ekstraksi Dataset Machine Learning per Batas Semester
 CREATE OR ALTER PROCEDURE dbo.sp_EkstrakDatasetML_BySemester
     @BatasSemesterKe INT,
@@ -292,6 +401,7 @@ BEGIN
         v.TotalSemesterCuti,
         v.StatusEvaluasi,
         v.TargetKelulusan
+    -- [PEMANGGILAN VIEW] dbo.vw_DatasetML_PrediksiKelulusan (database/dummy/08_Create_View.sql)
     FROM dbo.vw_DatasetML_PrediksiKelulusan v
     WHERE v.SemesterKe <= @BatasSemesterKe
       AND (
@@ -302,6 +412,21 @@ BEGIN
 END;
 GO
 
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 6] dbo.sp_JalankanSiklusAkhirSemester  [MASTER ORKESTRATOR]
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Menyatukan seluruh rangkaian penutupan semester secara berurutan:
+                       Tahap 1: Loop cursor kelas valid (dbo.fn_CekTotalBobotKelas = 1)
+                                -> EXEC dbo.sp_HitungNilaiAkhirKelas
+                       Tahap 2: Rekap IPS, IPK, SKSKumulatif, StatusEvaluasi
+                                -> EXEC dbo.sp_ProsesEvaluasiSemester
+                       Tahap 3: Loop mahasiswa aktif yg memenuhi SKS & IPK lulus
+                                -> EXEC dbo.sp_UbahStatusAkademikMahasiswa ('Lulus')
+                       Tahap 4: Ekstraksi dataset training Machine Learning terbaru
+                                -> EXEC dbo.sp_EkstrakDatasetML_BySemester
+   - Dipakai di    :
+       1. database/dummy/12_Testing.sql (EXEC dbo.sp_JalankanSiklusAkhirSemester)
+   ---------------------------------------------------------------------------- */
 -- 6. SP Master Orkestrator Siklus Akhir Semester (Menyatukan Seluruh Proses)
 CREATE OR ALTER PROCEDURE dbo.sp_JalankanSiklusAkhirSemester
     @IDTahunAkademik INT,
@@ -324,6 +449,8 @@ BEGIN
         RETURN;
     END
 
+    -- [TAHAP 1] Filter kelas berbobot 100% via Function dbo.fn_CekTotalBobotKelas
+    --           (database/dummy/09_Create_Function.sql) lalu hitung nilai akhir via SP 2
     DECLARE cur_Kelas CURSOR LOCAL FAST_FORWARD FOR
         SELECT IDKelas 
         FROM dbo.KelasKuliah 
@@ -335,6 +462,7 @@ BEGIN
 
     WHILE @@FETCH_STATUS = 0
     BEGIN
+        -- [PEMANGGILAN SP 2] dbo.sp_HitungNilaiAkhirKelas (file ini)
         EXEC dbo.sp_HitungNilaiAkhirKelas @IDKelas = @IDKelasLoop;
         FETCH NEXT FROM cur_Kelas INTO @IDKelasLoop;
     END
@@ -342,8 +470,10 @@ BEGIN
     CLOSE cur_Kelas;
     DEALLOCATE cur_Kelas;
 
+    -- [TAHAP 2] Rekap Evaluasi Semester via [SP 3] dbo.sp_ProsesEvaluasiSemester (file ini)
     EXEC dbo.sp_ProsesEvaluasiSemester @IDTahunAkademik = @IDTahunAkademik;
 
+    -- [TAHAP 3] Kelulusan otomatis mahasiswa aktif yang memenuhi syarat kurikulum
     DECLARE cur_Lulus CURSOR LOCAL FAST_FORWARD FOR
         SELECT es.NIM
         FROM dbo.EvaluasiSemester es
@@ -359,6 +489,8 @@ BEGIN
 
     WHILE @@FETCH_STATUS = 0
     BEGIN
+        -- [PEMANGGILAN SP 4] dbo.sp_UbahStatusAkademikMahasiswa (file ini)
+        -- (otomatis memicu Trigger dbo.trg_CatatRiwayatStatusOtomatis di 10_Create_Trigger.sql)
         EXEC dbo.sp_UbahStatusAkademikMahasiswa 
             @NIM = @NIMLulus,
             @IDTahunAkademik = @IDTahunAkademik,
@@ -371,6 +503,7 @@ BEGIN
     CLOSE cur_Lulus;
     DEALLOCATE cur_Lulus;
 
+    -- [TAHAP 4] Ekstrak dataset training ML via [SP 5] dbo.sp_EkstrakDatasetML_BySemester (file ini)
     EXEC dbo.sp_EkstrakDatasetML_BySemester 
         @BatasSemesterKe = @BatasSemesterML, 
         @HanyaDataTraining = 1;

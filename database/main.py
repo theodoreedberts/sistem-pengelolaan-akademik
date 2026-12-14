@@ -1,3 +1,42 @@
+# ============================================================================
+# database/main.py — FASTAPI BACKEND + MACHINE LEARNING RANDOM FOREST ENGINE
+# ============================================================================
+# Path File : database/main.py
+# Peran     : Menjembatani SQL Server (SistemAkademik) dengan Frontend Web
+#             (database/siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html).
+#
+# [RINGKASAN OBJEK SQL YANG DIPAKAI DI FILE INI]
+#   (Nama objek dikonfigurasi melalui database/.env -> get_db_objects_config())
+#   1. Stored Procedure : dbo.sp_EkstrakDatasetML_BySemester
+#      - Definisi SQL   : database/dummy/11_Create_Stored_Procedure.sql
+#      - Pemakaian      : build_ml_pipeline() (dipanggil 2x: @HanyaDataTraining=1 & 0)
+#      - Catatan        : SP ini di dalamnya membaca View dbo.vw_DatasetML_PrediksiKelulusan
+#                         (database/dummy/08_Create_View.sql) + menghitung TrenPerubahanIPS (LAG()).
+#   2. View 1           : dbo.vw_TranskripNilaiMahasiswa
+#      - Definisi SQL   : database/dummy/08_Create_View.sql
+#      - Pemakaian      : build_ml_pipeline() -> mengambil NamaMahasiswa & AVG(NilaiAkhir)
+#                         per (NIM, SemesterKe) untuk fitur ML F11_RataRataNilaiAkhir.
+#   3. View 2           : dbo.vw_DashboardEarlyWarningDO
+#      - Definisi SQL   : database/dummy/08_Create_View.sql
+#      - Pemakaian      : build_ml_pipeline() -> mengambil NamaDosenWali & fallback NamaMahasiswa.
+#   4. View 3           : dbo.vw_DatasetML_PrediksiKelulusan
+#      - Definisi SQL   : database/dummy/08_Create_View.sql
+#      - Pemakaian      : Diakses lewat SP dbo.sp_EkstrakDatasetML_BySemester &
+#                         dilaporkan pada metadata /api/health dan mlAnalytics.sourceView.
+#   * Catatan Trigger & Function: Trigger (10_Create_Trigger.sql) dan Scalar Function
+#     (09_Create_Function.sql) berjalan di sisi SQL Server saat transaksi KRS/Penilaian/
+#     EvaluasiSemester, sehingga data yang dibaca oleh View & SP di sini sudah valid.
+#
+# [RINGKASAN MACHINE LEARNING DI FILE INI]
+#   - Algoritma : RandomForestClassifier (scikit-learn, n_estimators=200, random_state=42)
+#   - Target    : 3 Kelas ('Lulus Tepat Waktu', 'Lulus Terlambat', 'DO')
+#   - Fitur     : 17 fitur akademik & demografis (lihat FEATURE_NAMES & featurize_row())
+#   - Evaluasi  : Stratified 80/20 split -> Accuracy, DO Recall, Confusion Matrix 3x3,
+#                 dan Top 8 Feature Importance (dikirim lewat GET /api/students -> Tab Analitik ML).
+#   - Inferensi :
+#       * GET  /api/students -> prediksi seluruh mahasiswa (semester terakhir) -> KPI, Tabel, Summary Report
+#       * POST /api/simulate -> prediksi live What-If Analysis -> Tab Simulator Prediksi di HTML
+# ============================================================================
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
@@ -25,7 +64,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SIAKAD Predictor SQL View & Random Forest Engine", lifespan=lifespan)
+app = FastAPI(
+    title="SIAKAD Predictor SQL View & Random Forest Engine", lifespan=lifespan
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,6 +76,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ============================================================================
+# [MACHINE LEARNING - ENCODING & DAFTAR 17 FITUR INPUT]
+# Sumber nilai mentah fitur:
+#   - F1, F3..F10, F12..F18 : dari SP dbo.sp_EkstrakDatasetML_BySemester
+#     (database/dummy/11_Create_Stored_Procedure.sql -> View dbo.vw_DatasetML_PrediksiKelulusan)
+#   - F11_RataRataNilaiAkhir: dari agregasi AVG(NilaiAkhir) View dbo.vw_TranskripNilaiMahasiswa
+#     (database/dummy/08_Create_View.sql), fallback IPK * 22.5 jika belum ada nilai.
+#   - Catatan: F2 (Angkatan) sengaja tidak dimasukkan ke model agar tidak terjadi
+#     kebocoran temporal (temporal leakage) terhadap angkatan baru yang belum lulus.
+# ============================================================================
 PRODI_MAP = {"TI": 0, "IF": 0, "SI": 1, "MN": 2}
 JK_MAP = {"L": 0, "P": 1}
 JALUR_MAP = {"Reguler": 0, "Mandiri": 1, "Prestasi": 2, "Beasiswa": 3, "Transfer": 4}
@@ -86,12 +137,20 @@ def validate_sql_identifier(identifier: str) -> str:
     return cleaned
 
 
+# [KONFIGURASI OBJEK SQL DARI .env]
+# Membaca nama View & Stored Procedure dari database/.env (tanpa hardcode di query)
+# agar aman dan tervalidasi dari SQL injection via validate_sql_identifier().
 def get_db_objects_config() -> Tuple[str, str, str, str]:
     view_dataset = os.getenv("DB_VIEW_DATASET", "").strip()
     view_transkrip = os.getenv("DB_VIEW_TRANSKRIP", "").strip()
     view_early_warning = os.getenv("DB_VIEW_EARLY_WARNING", "").strip()
     sp_ekstrak_ml = os.getenv("DB_SP_EKSTRAK_ML", "").strip()
-    if not view_dataset or not view_transkrip or not view_early_warning or not sp_ekstrak_ml:
+    if (
+        not view_dataset
+        or not view_transkrip
+        or not view_early_warning
+        or not sp_ekstrak_ml
+    ):
         raise ValueError(
             "Konfigurasi DB_VIEW_DATASET, DB_VIEW_TRANSKRIP, DB_VIEW_EARLY_WARNING, dan DB_SP_EKSTRAK_ML wajib diisi di file .env"
         )
@@ -131,6 +190,11 @@ def get_connection() -> pyodbc.Connection:
     return pyodbc.connect(conn_str, timeout=5)
 
 
+# ============================================================================
+# [MACHINE LEARNING - FEATURE VECTOR BUILDER]
+# Mengonversi 1 baris data mahasiswa (baik dari SQL SP maupun input Simulator
+# POST /api/simulate) menjadi vektor numerik 17 dimensi yang cocok dengan FEATURE_NAMES.
+# ============================================================================
 def featurize_row(r: Dict[str, Any]) -> List[float]:
     sks_kum = float(r.get("SKSKumulatif") or 0.0)
     rasio_raw = r.get("RasioSKSKurikulum")
@@ -156,8 +220,21 @@ def featurize_row(r: Dict[str, Any]) -> List[float]:
     ]
 
 
-def format_proba(clf: RandomForestClassifier, X_vec: np.ndarray) -> List[Dict[str, Any]]:
-    proba_matrix = clf.predict_proba(X_vec)
+# ============================================================================
+# [MACHINE LEARNING - PERHITUNGAN PROBABILITAS & PENENTUAN STATUS PREDIKSI]
+# Fungsi ini menjadi sumber langsung angka probabilitas (probTepat, probTelat, probDO)
+# dan status prediksi pada:
+#   1. Personalized Summary Report & KPI Cards (via GET /api/students -> HTML initDashboard())
+#   2. Simulator Prediksi What-If live (via POST /api/simulate -> HTML runSimulation())
+# Cara hitung:
+#   - clf.predict_proba(X_vec) menghasilkan proporsi suara dari 200 pohon keputusan.
+#   - probTepat & probTelat dibulatkan ke persen 1 desimal; probDO = max(0, 100 - probTepat - probTelat).
+#   - status dipilih dari kelas dengan persentase probabilitas tertinggi.
+# ============================================================================
+def format_proba(
+    clf: RandomForestClassifier, X_vec: np.ndarray
+) -> List[Dict[str, Any]]:
+    proba_matrix = clf.predict_proba(X_vec)  ## Buat laporan prediksi
     class_idx = {cls_name: i for i, cls_name in enumerate(clf.classes_)}
     results = []
     for probs in proba_matrix:
@@ -182,8 +259,15 @@ def format_proba(clf: RandomForestClassifier, X_vec: np.ndarray) -> List[Dict[st
     return results
 
 
+# ============================================================================
+# [PIPELINE UTAMA: EKSTRAKSI SQL (SP + 3 VIEW) + TRAINING & EVALUASI RANDOM FOREST]
+# Dipanggil saat startup (lifespan -> ensure_pipeline) dan saat GET /api/students?refresh=true.
+# Hasilnya di-cache di memori (_ML_CACHE) untuk melayani /api/students dan /api/simulate.
+# ============================================================================
 def build_ml_pipeline() -> Dict[str, Any]:
-    view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = get_db_objects_config()
+    view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = (
+        get_db_objects_config()
+    )
     batas_semester = 14
 
     with get_connection() as conn:
@@ -191,8 +275,10 @@ def build_ml_pipeline() -> Dict[str, Any]:
         cur.execute("SELECT DB_NAME()")
         db_name = cur.fetchone()[0]
 
-        # 1A. Panggil Stored Procedure untuk data training berlabel (TargetKelulusan IS NOT NULL)
-        #     SP ini otomatis membaca dari dbo.vw_DatasetML_PrediksiKelulusan + menghitung TrenPerubahanIPS
+        # 1A. [PEMANGGILAN STORED PROCEDURE] dbo.sp_EkstrakDatasetML_BySemester (@HanyaDataTraining = 1)
+        #     - Definisi SP : database/dummy/11_Create_Stored_Procedure.sql
+        #     - View sumber : dbo.vw_DatasetML_PrediksiKelulusan (database/dummy/08_Create_View.sql)
+        #     - Menghasilkan data historis berlabel (TargetKelulusan IS NOT NULL) + fitur TrenPerubahanIPS (LAG()).
         cur.execute(
             f"EXEC {sp_ekstrak_ml} @BatasSemesterKe = ?, @HanyaDataTraining = 1",
             (batas_semester,),
@@ -200,7 +286,9 @@ def build_ml_pipeline() -> Dict[str, Any]:
         train_cols = [c[0] for c in cur.description]
         labeled_rows = [dict(zip(train_cols, row)) for row in cur.fetchall()]
 
-        # 1B. Panggil Stored Procedure untuk data mahasiswa aktif/cuti (TargetKelulusan IS NULL)
+        # 1B. [PEMANGGILAN STORED PROCEDURE] dbo.sp_EkstrakDatasetML_BySemester (@HanyaDataTraining = 0)
+        #     - Definisi SP : database/dummy/11_Create_Stored_Procedure.sql
+        #     - Menghasilkan data mahasiswa aktif/cuti (TargetKelulusan IS NULL) untuk diprediksi.
         cur.execute(
             f"EXEC {sp_ekstrak_ml} @BatasSemesterKe = ?, @HanyaDataTraining = 0",
             (batas_semester,),
@@ -210,9 +298,10 @@ def build_ml_pipeline() -> Dict[str, Any]:
 
         all_rows = labeled_rows + active_rows
 
-        # 2. Tarik NamaMahasiswa & Rata-rata Nilai Akhir per semester dari View Transkrip
-        cur.execute(
-            f"""
+        # 2. [PEMANGGILAN VIEW] dbo.vw_TranskripNilaiMahasiswa (database/dummy/08_Create_View.sql)
+        #    Mengambil NamaMahasiswa & menghitung AVG(NilaiAkhir) per (NIM, SemesterKe)
+        #    untuk mengisi fitur F11_RataRataNilaiAkhir dan data tampilan Summary Report.
+        cur.execute(f"""
             SELECT
                 NIM,
                 SemesterKe,
@@ -220,8 +309,7 @@ def build_ml_pipeline() -> Dict[str, Any]:
                 AVG(CAST(NilaiAkhir AS FLOAT)) AS RataRataNilaiAkhir
             FROM {view_transkrip}
             GROUP BY NIM, SemesterKe
-            """
-        )
+            """)
         nama_by_nim: Dict[str, str] = {}
         nilai_by_sem: Dict[Tuple[str, int], float] = {}
         for nim_val, sem_val, nama_val, rata_nilai in cur.fetchall():
@@ -231,7 +319,9 @@ def build_ml_pipeline() -> Dict[str, Any]:
             if sem_val is not None and rata_nilai is not None:
                 nilai_by_sem[(nim_s, int(sem_val))] = float(rata_nilai)
 
-        # 3. Tarik NamaDosenWali & NamaMahasiswa dari View Early Warning
+        # 3. [PEMANGGILAN VIEW] dbo.vw_DashboardEarlyWarningDO (database/dummy/08_Create_View.sql)
+        #    Mengambil NamaDosenWali (& fallback NamaMahasiswa) untuk ditampilkan di
+        #    Personalized Summary Report pada frontend HTML.
         cur.execute(
             f"SELECT DISTINCT NIM, NamaMahasiswa, NamaDosenWali FROM {view_early_warning}"
         )
@@ -251,7 +341,18 @@ def build_ml_pipeline() -> Dict[str, Any]:
         r["DosenWali"] = dosen_by_nim.get(nim_str, "Dosen Wali Akademik")
         r["RataRataNilaiAkhir"] = nilai_by_sem.get((nim_str, sem_ke), ipk_val * 22.5)
 
-    # Train & Evaluate Random Forest pada data historis berlabel dari Stored Procedure
+    # ========================================================================
+    # [MACHINE LEARNING - TRAINING, EVALUASI & FEATURE IMPORTANCE]
+    # 1. eval_clf : dilatih pada 80% data berlabel (stratified split), diuji pada
+    #               20% data test -> menghasilkan Test Accuracy (acc), Confusion
+    #               Matrix 3x3 (cm), dan DO Recall (do_recall) untuk Tab Analitik ML
+    #               di frontend HTML (renderAnalyticsCharts()).
+    # 2. full_clf : dilatih ulang pada 100% data berlabel (X_labeled, y_labeled)
+    #               -> dipakai untuk:
+    #               a) Top 8 Feature Importance (feature_importances_ -> Tab Analitik ML)
+    #               b) Inferensi seluruh mahasiswa (/api/students -> KPI & Summary Report)
+    #               c) Inferensi live Simulator What-If (/api/simulate)
+    # ========================================================================
     X_labeled = np.array([featurize_row(r) for r in labeled_rows], dtype=float)
     y_labeled = np.array([str(r["TargetKelulusan"]) for r in labeled_rows])
 
@@ -357,7 +458,9 @@ def ensure_pipeline(force_refresh: bool = False) -> Dict[str, Any]:
 @app.get("/api/health")
 def health_check():
     try:
-        view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = get_db_objects_config()
+        view_dataset, view_transkrip, view_early_warning, sp_ekstrak_ml = (
+            get_db_objects_config()
+        )
         with get_connection() as conn:
             cur = conn.cursor()
             cur.execute("SELECT DB_NAME()")
@@ -378,8 +481,22 @@ def health_check():
         raise HTTPException(status_code=500, detail=f"Koneksi SQL Server gagal: {exc}")
 
 
+# ============================================================================
+# [ENDPOINT SUMMARY REPORT, KPI & ANALITIK ML]
+# Dikonsumsi oleh: database/siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html
+#                  -> fungsi initDashboard() via fetch("http://127.0.0.1:8000/api/students")
+# Mengembalikan:
+#   - data[]      : profil semester terakhir tiap mahasiswa + mlPred (probTepat, probTelat, probDO, status)
+#                   untuk mengisi 4 KPI Cards, Tabel Evaluasi, dan Personalized Summary Report.
+#   - mlAnalytics : akurasi, DO recall, confusion matrix 3x3, dan top 8 feature importance
+#                   untuk Header Telemetry & Tab 3 (Analitik ML).
+# ============================================================================
 @app.get("/api/students")
-def get_students(refresh: bool = Query(False, description="Latih ulang model & muat ulang dari View SQL")):
+def get_students(
+    refresh: bool = Query(
+        False, description="Latih ulang model & muat ulang dari View SQL"
+    )
+):
     try:
         state = ensure_pipeline(force_refresh=refresh)
         return {
@@ -388,9 +505,29 @@ def get_students(refresh: bool = Query(False, description="Latih ulang model & m
             "mlAnalytics": state["mlAnalytics"],
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Gagal mengambil data dari View SQL & melatih ML: {exc}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal mengambil data dari View SQL & melatih ML: {exc}",
+        )
 
 
+# ============================================================================
+# [ENDPOINT SIMULATOR PREDIKSI (WHAT-IF ANALYSIS) — LIVE RANDOM FOREST INFERENCE]
+# Dikonsumsi oleh: database/siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html
+#                  -> fungsi runSimulation() via POST http://127.0.0.1:8000/api/simulate (debounce 120ms)
+# Cara perhitungan simulasi di backend:
+#   1. Menerima parameter slider frontend (SimulationInput: prodi, jalur, angkatan,
+#      ipk, ips, hadir, rataNilai, sks, sem, mkGagal, mkUlang, cuti, seleksi).
+#   2. Menghitung fitur turunan yang tidak punya slider terpisah di UI:
+#        - RasioSKSKurikulum = payload.sks / 144.0
+#        - SKSSemester       = min(24, max(12, round(payload.sks / max(1, payload.sem))))
+#        - TrenPerubahanIPS  = round(payload.ips - payload.ipk, 2)
+#        - Default demografis: JenisKelamin="L", UsiaSaatMasuk=18, seleksi=80.0, mkUlang=0
+#   3. Mengonversi ke vektor 17 fitur via featurize_row() lalu menjalankan
+#      format_proba(state["clf"], X_sim)[0] (Random Forest 200 trees terlatih dari SQL Server).
+#   4. Respons JSON {status, probTepat, probTelat, probDO} menggantikan preview heuristik
+#      lokal JS, sedangkan estimasi timeline & rekomendasi dihitung ulang di JS frontend.
+# ============================================================================
 @app.post("/api/simulate")
 def simulate_student(payload: SimulationInput):
     try:
@@ -419,4 +556,6 @@ def simulate_student(payload: SimulationInput):
         pred = format_proba(state["clf"], X_sim)[0]
         return pred
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Gagal menjalankan simulasi ML: {exc}")
+        raise HTTPException(
+            status_code=500, detail=f"Gagal menjalankan simulasi ML: {exc}"
+        )

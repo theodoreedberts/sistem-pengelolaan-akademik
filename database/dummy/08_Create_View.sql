@@ -1,3 +1,32 @@
+/* ============================================================================
+   08_Create_View.sql — DEFINISI 4 VIEW UTAMA DATABASE SistemAkademik
+   Path File : database/dummy/08_Create_View.sql
+   Ringkasan Pemakaian View di Aplikasi & SQL:
+     1. dbo.vw_TranskripNilaiMahasiswa    -> database/main.py, database/.env, 12_Testing.sql
+     2. dbo.vw_MonitoringKuotaKelas       -> 12_Testing.sql (operasional kuota kelas)
+     3. dbo.vw_DatasetML_PrediksiKelulusan-> 11_Create_Stored_Procedure.sql (sp_EkstrakDatasetML_BySemester),
+                                             database/main.py, database/.env, 12_Testing.sql
+     4. dbo.vw_DashboardEarlyWarningDO    -> database/main.py, database/.env,
+                                             database/dummy/dashboard.py, 12_Testing.sql
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   [VIEW 1] dbo.vw_TranskripNilaiMahasiswa
+   - Path Definisi : database/dummy/08_Create_View.sql
+   - Fungsi        : Menyajikan transkrip nilai & KHS mahasiswa per mata kuliah
+                     (join 8 tabel: Mahasiswa, ProgramStudi, KRS, TahunAkademik,
+                     DetailKRS, KelasKuliah, MataKuliah, Penilaian) sekaligus
+                     menghitung kolom turunan MutuSKS = SKS * BobotMutu.
+   - Dipakai di    :
+       1. database/.env (didaftarkan sebagai variabel DB_VIEW_TRANSKRIP)
+       2. database/main.py -> build_ml_pipeline()
+          * Mengambil NamaMahasiswa per NIM.
+          * Menghitung agregasi AVG(NilaiAkhir) per (NIM, SemesterKe) sebagai
+            fitur ML "F11_RataRataNilaiAkhir" untuk model Random Forest &
+            data tampilan Summary Report di frontend HTML.
+       3. database/main.py -> health_check() (endpoint GET /api/health)
+       4. database/dummy/12_Testing.sql (pengujian query SELECT *)
+   ---------------------------------------------------------------------------- */
 -- 1. View Transkrip Nilai & KHS Mahasiswa
 CREATE OR ALTER VIEW dbo.vw_TranskripNilaiMahasiswa
 AS
@@ -38,6 +67,17 @@ INNER JOIN dbo.Penilaian p
     ON dk.IDDetailKRS = p.IDDetailKRS;
 GO
 
+/* ----------------------------------------------------------------------------
+   [VIEW 2] dbo.vw_MonitoringKuotaKelas
+   - Path Definisi : database/dummy/08_Create_View.sql
+   - Fungsi        : Memantau kapasitas kelas per tahun akademik (DosenKoordinator,
+                     KuotaMaksimal, JumlahTerisi dari KRS berstatus 'Disetujui',
+                     SisaKuota, dan StatusKelas: 'Penuh' / 'Tersedia').
+   - Dipakai di    :
+       1. database/dummy/12_Testing.sql (pengujian query SELECT *)
+       2. Operasional monitoring kapasitas kelas di SQL Server / admin akademik
+          (tidak dipanggil langsung oleh pipeline ML di main.py/dashboard.py).
+   ---------------------------------------------------------------------------- */
 -- 2. View Monitoring Kuota & Pengampu Kelas
 CREATE OR ALTER VIEW dbo.vw_MonitoringKuotaKelas
 AS
@@ -84,6 +124,32 @@ GROUP BY
     kk.Kuota;
 GO
 
+/* ----------------------------------------------------------------------------
+   [VIEW 3] dbo.vw_DatasetML_PrediksiKelulusan  [VIEW UTAMA MACHINE LEARNING]
+   - Path Definisi : database/dummy/08_Create_View.sql
+   - Fungsi        : Mengekstrak fitur akademik & demografis per (NIM, SemesterKe)
+                     dari EvaluasiSemester, Mahasiswa, ProgramStudi, Kurikulum,
+                     TahunAkademik, serta 3 sub-query OUTER APPLY (JumlahMKMengulang,
+                     RataRataKehadiran, TotalSemesterCuti, MaxSemesterTempuh).
+                     Menghitung fitur turunan:
+                       * UsiaSaatMasuk     = Angkatan - YEAR(TanggalLahir)
+                       * RasioSKSKurikulum = SKSKumulatif / TotalSKSLulus
+                       * TargetKelulusan   = 'Lulus Tepat Waktu' (<= MasaStudiNormal),
+                                             'Lulus Terlambat' (> MasaStudiNormal),
+                                             'DO' (Status DO / Mengundurkan Diri),
+                                             atau NULL (mahasiswa Aktif / Cuti).
+   - Dipakai di    :
+       1. database/dummy/11_Create_Stored_Procedure.sql
+          -> Menjadi sumber data utama SP dbo.sp_EkstrakDatasetML_BySemester
+             (yang menambahkan fitur window function LAG() TrenPerubahanIPS).
+       2. database/.env (didaftarkan sebagai variabel DB_VIEW_DATASET)
+       3. database/main.py -> build_ml_pipeline() (via SP sp_EkstrakDatasetML_BySemester
+          dan dilaporkan pada metadata mlAnalytics.sourceView -> GET /api/students)
+          serta health_check() (GET /api/health).
+       4. database/dummy/train_and_predict.py (tidak langsung melalui SP
+          dbo.sp_EkstrakDatasetML_BySemester untuk training & prediksi batch).
+       5. database/dummy/12_Testing.sql (pengujian query SELECT *)
+   ---------------------------------------------------------------------------- */
 -- 3. View Ekstraksi Dataset Machine Learning Prediksi Kelulusan
 CREATE OR ALTER VIEW dbo.vw_DatasetML_PrediksiKelulusan
 AS
@@ -152,6 +218,26 @@ OUTER APPLY (
 ) maks_sem;
 GO
 
+/* ----------------------------------------------------------------------------
+   [VIEW 4] dbo.vw_DashboardEarlyWarningDO
+   - Path Definisi : database/dummy/08_Create_View.sql
+   - Fungsi        : View pelaporan Early Warning System Drop Out yang menggabungkan
+                     hasil prediksi ML offline (dbo.HasilPrediksi & dbo.ModelML)
+                     dengan identitas mahasiswa, ProgramStudi, Dosen (NamaDosenWali),
+                     TahunAkademik, dan EvaluasiSemester (IPKTerkini, SKSKumulatifTerkini,
+                     StatusEvaluasiAktual).
+   - Dipakai di    :
+       1. database/dummy/dashboard.py -> load_data()
+          * Sumber data UTAMA untuk seluruh KPI Cards, Pie Chart Risiko DO,
+            Bar Chart IPK vs Prediksi IPS, dan Tabel Detail di Streamlit Dashboard
+            (datanya diisi terlebih dahulu oleh database/dummy/train_and_predict.py).
+       2. database/.env (didaftarkan sebagai variabel DB_VIEW_EARLY_WARNING)
+       3. database/main.py -> build_ml_pipeline()
+          * Dipakai untuk mengambil NamaDosenWali (dan fallback NamaMahasiswa)
+            yang ditampilkan pada Personalized Summary Report di frontend HTML.
+       4. database/main.py -> health_check() (endpoint GET /api/health)
+       5. database/dummy/12_Testing.sql (pengujian query SELECT *)
+   ---------------------------------------------------------------------------- */
 -- 4. View Dashboard Early Warning System Drop Out
 CREATE OR ALTER VIEW dbo.vw_DashboardEarlyWarningDO
 AS
