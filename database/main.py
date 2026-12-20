@@ -34,16 +34,21 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import numpy as np
 import pyodbc
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, recall_score
 from sklearn.model_selection import train_test_split
+from auth import require_roles
+from auth_routes import router as auth_router
+from portal_routes import router as portal_router
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 
 @asynccontextmanager
@@ -57,7 +62,10 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="SIAKAD Predictor SQL View & Random Forest Engine", lifespan=lifespan
+    
 )
+app.include_router(auth_router)
+app.include_router(portal_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -66,6 +74,55 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/login", include_in_schema=False)
+@app.get("/portal", include_in_schema=False)
+def serve_portal():
+    portal_file = BASE_DIR / "siakad_portal_fixed.html"
+    if not portal_file.is_file():
+        raise HTTPException(status_code=404, detail="Halaman portal tidak ditemukan.")
+    return FileResponse(portal_file)
+
+
+@app.get("/dashboard-admin", include_in_schema=False)
+@app.get(
+    "/siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html",
+    include_in_schema=False,
+)
+def serve_admin_dashboard():
+    dashboard_file = (
+        BASE_DIR
+        / "siakad_predictor_dashboard_prediksi_kelulusan_summary_report.html"
+    )
+    if not dashboard_file.is_file():
+        raise HTTPException(
+            status_code=404, detail="Halaman dashboard admin tidak ditemukan."
+        )
+    return FileResponse(dashboard_file)
+
+
+@app.get("/dashboard-mahasiswa", include_in_schema=False)
+@app.get("/siakad_mahasiswa_dashboard.html", include_in_schema=False)
+def serve_mahasiswa_dashboard():
+    mahasiswa_file = BASE_DIR / "siakad_mahasiswa_dashboard.html"
+    if not mahasiswa_file.is_file():
+        raise HTTPException(
+            status_code=404, detail="Halaman dashboard mahasiswa tidak ditemukan."
+        )
+    return FileResponse(mahasiswa_file)
+
+
+@app.get("/dashboard-dosen", include_in_schema=False)
+@app.get("/siakad_dosen_dashboard.html", include_in_schema=False)
+def serve_dosen_dashboard():
+    dosen_file = BASE_DIR / "siakad_dosen_dashboard.html"
+    if not dosen_file.is_file():
+        raise HTTPException(
+            status_code=404, detail="Halaman dashboard dosen tidak ditemukan."
+        )
+    return FileResponse(dosen_file)
 
 # ============================================================================
 # [MACHINE LEARNING - ENCODING & DAFTAR 17 FITUR INPUT]
@@ -162,6 +219,9 @@ def get_sp_objects_config() -> Dict[str, str]:
         ),
         "siklus_akhir": validate_sql_identifier(
             os.getenv("DB_SP_SIKLUS_AKHIR", "dbo.sp_JalankanSiklusAkhirSemester")
+        ),
+        "simpan_nilai": validate_sql_identifier(
+            os.getenv("DB_SP_SIMPAN_NILAI", "dbo.sp_SimpanNilaiKomponenMahasiswa")
         ),
     }
 
@@ -439,7 +499,8 @@ def health_check():
 def get_students(
     refresh: bool = Query(
         False, description="Latih ulang model & muat ulang dari View SQL"
-    )
+    ),
+    user=Depends(require_roles("admin")),
 ):
     try:
         state = ensure_pipeline(force_refresh=refresh)
@@ -456,7 +517,9 @@ def get_students(
 
 
 @app.post("/api/simulate")
-def simulate_student(payload: SimulationInput):
+def simulate_student(
+    payload: SimulationInput, user=Depends(require_roles("admin"))
+):
     try:
         state = ensure_pipeline(force_refresh=False)
         avg_sks_sem = max(12, round(payload.sks / max(1, payload.sem)))
@@ -549,7 +612,7 @@ class SiklusAkhirSemesterInput(BaseModel):
 
 
 @app.get("/api/sp/options")
-def get_sp_options():
+def get_sp_options(user=Depends(require_roles("admin"))):
     try:
         with get_connection() as conn:
             cur = conn.cursor()
@@ -642,7 +705,9 @@ def get_sp_options():
 
 
 @app.post("/api/sp/ajukan-detail-krs")
-def run_sp_ajukan_detail_krs(payload: AjukanDetailKRSInput):
+def run_sp_ajukan_detail_krs(
+    payload: AjukanDetailKRSInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["ajukan_krs"]
     try:
         with get_connection() as conn:
@@ -664,7 +729,9 @@ def run_sp_ajukan_detail_krs(payload: AjukanDetailKRSInput):
 
 
 @app.post("/api/sp/hitung-nilai-akhir-kelas")
-def run_sp_hitung_nilai_akhir_kelas(payload: HitungNilaiAkhirInput):
+def run_sp_hitung_nilai_akhir_kelas(
+    payload: HitungNilaiAkhirInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["hitung_nilai"]
     try:
         with get_connection() as conn:
@@ -684,7 +751,9 @@ def run_sp_hitung_nilai_akhir_kelas(payload: HitungNilaiAkhirInput):
 
 
 @app.post("/api/sp/proses-evaluasi-semester")
-def run_sp_proses_evaluasi_semester(payload: ProsesEvaluasiInput):
+def run_sp_proses_evaluasi_semester(
+    payload: ProsesEvaluasiInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["evaluasi_semester"]
     try:
         with get_connection() as conn:
@@ -706,7 +775,9 @@ def run_sp_proses_evaluasi_semester(payload: ProsesEvaluasiInput):
 
 
 @app.post("/api/sp/ubah-status-akademik")
-def run_sp_ubah_status_akademik(payload: UbahStatusAkademikInput):
+def run_sp_ubah_status_akademik(
+    payload: UbahStatusAkademikInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["ubah_status"]
     try:
         with get_connection() as conn:
@@ -734,7 +805,9 @@ def run_sp_ubah_status_akademik(payload: UbahStatusAkademikInput):
 
 
 @app.post("/api/sp/ekstrak-dataset-ml")
-def run_sp_ekstrak_dataset_ml(payload: EkstrakDatasetMLInput):
+def run_sp_ekstrak_dataset_ml(
+    payload: EkstrakDatasetMLInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["ekstrak_ml"]
     try:
         hanya_training = 1 if payload.HanyaDataTraining else 0
@@ -764,7 +837,9 @@ def run_sp_ekstrak_dataset_ml(payload: EkstrakDatasetMLInput):
 
 
 @app.post("/api/sp/jalankan-siklus-akhir-semester")
-def run_sp_jalankan_siklus_akhir_semester(payload: SiklusAkhirSemesterInput):
+def run_sp_jalankan_siklus_akhir_semester(
+    payload: SiklusAkhirSemesterInput, user=Depends(require_roles("admin"))
+):
     sp_name = get_sp_objects_config()["siklus_akhir"]
     try:
         cols: List[str] = []

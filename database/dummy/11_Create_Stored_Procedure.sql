@@ -177,11 +177,20 @@ BEGIN
         p.NilaiHuruf = dbo.fn_KonversiNilaiHuruf(kn.NilaiAkhirHitung),
         p.BobotMutu = dbo.fn_HitungBobotMutu(dbo.fn_KonversiNilaiHuruf(kn.NilaiAkhirHitung)),
         p.StatusKelulusan = CASE 
+            WHEN kn.PersentaseKehadiran < 75.00 THEN 'Tidak Lulus'
             WHEN kn.NilaiAkhirHitung >= 55.00 AND kn.PersentaseKehadiran >= 75.00 THEN 'Lulus'
             ELSE 'Tidak Lulus'
         END
     FROM dbo.Penilaian p
     INNER JOIN KalkulasiNilai kn ON p.IDPenilaian = kn.IDPenilaian;
+
+    -- Pastikan setiap peserta kelas dengan kehadiran < 75% otomatis berstatus 'Tidak Lulus'
+    UPDATE p
+    SET p.StatusKelulusan = 'Tidak Lulus'
+    FROM dbo.Penilaian p
+    INNER JOIN dbo.DetailKRS dk ON p.IDDetailKRS = dk.IDDetailKRS
+    WHERE dk.IDKelas = @IDKelas
+      AND p.PersentaseKehadiran < 75.00;
 END;
 GO
 
@@ -507,5 +516,153 @@ BEGIN
     EXEC dbo.sp_EkstrakDatasetML_BySemester 
         @BatasSemesterKe = @BatasSemesterML, 
         @HanyaDataTraining = 1;
+END;
+GO
+
+/* ----------------------------------------------------------------------------
+   [STORED PROCEDURE 7] dbo.sp_SimpanNilaiKomponenMahasiswa(...)
+   - Path Definisi : database/dummy/11_Create_Stored_Procedure.sql
+   - Fungsi        : Input atau ubah (UPSERT) nilai komponen penilaian mahasiswa
+                     (Tugas, UTS, UAS, Praktikum, Proyek, dll.) pada tabel
+                     dbo.DetailPenilaian beserta opsional pembaruan
+                     PersentaseKehadiran pada dbo.Penilaian.
+                     * Memvalidasi Nilai (0-100) dan PersentaseKehadiran (0-100).
+                     * Memvalidasi IDDetailKRS & IDKomponenKelas berada pada
+                       IDKelas yang sama.
+                     * Membuat baris awal dbo.Penilaian otomatis jika belum ada.
+                     * Setelah seluruh nilai komponen disimpan, dosen menjalankan
+                       dbo.sp_HitungNilaiAkhirKelas untuk menghitung NilaiAkhir,
+                       NilaiHuruf, BobotMutu, dan StatusKelulusan.
+   ---------------------------------------------------------------------------- */
+-- 7. SP Input & Ubah Nilai Komponen Mahasiswa (Sebelum Hitung Nilai Akhir Kelas)
+CREATE OR ALTER PROCEDURE dbo.sp_SimpanNilaiKomponenMahasiswa
+    @IDDetailKRS         INT,
+    @IDKomponenKelas     INT = NULL,
+    @Nilai               DECIMAL(5,2) = NULL,
+    @PersentaseKehadiran DECIMAL(5,2) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @IDKomponenKelas IS NULL AND @PersentaseKehadiran IS NULL
+    BEGIN
+        RAISERROR('Gagal: Minimal isi nilai komponen atau persentase kehadiran.', 16, 1);
+        RETURN;
+    END
+
+    IF @IDKomponenKelas IS NOT NULL AND (@Nilai IS NULL OR @Nilai < 0 OR @Nilai > 100)
+    BEGIN
+        RAISERROR('Gagal: Nilai komponen harus berada dalam rentang 0 sampai 100.', 16, 1);
+        RETURN;
+    END
+
+    IF @PersentaseKehadiran IS NOT NULL AND (@PersentaseKehadiran < 0 OR @PersentaseKehadiran > 100)
+    BEGIN
+        RAISERROR('Gagal: Persentase kehadiran harus berada dalam rentang 0 sampai 100.', 16, 1);
+        RETURN;
+    END
+
+    DECLARE @IDKelasDetail   INT,
+            @IDKelasKomponen INT,
+            @IDPenilaian     INT;
+
+    SELECT @IDKelasDetail = IDKelas
+    FROM dbo.DetailKRS
+    WHERE IDDetailKRS = @IDDetailKRS;
+
+    IF @IDKelasDetail IS NULL
+    BEGIN
+        RAISERROR('Gagal: IDDetailKRS tidak ditemukan.', 16, 1);
+        RETURN;
+    END
+
+    IF @IDKomponenKelas IS NOT NULL
+    BEGIN
+        SELECT @IDKelasKomponen = IDKelas
+        FROM dbo.KomponenKelas
+        WHERE IDKomponenKelas = @IDKomponenKelas;
+
+        IF @IDKelasKomponen IS NULL
+        BEGIN
+            RAISERROR('Gagal: IDKomponenKelas tidak ditemukan.', 16, 1);
+            RETURN;
+        END
+
+        IF @IDKelasDetail <> @IDKelasKomponen
+        BEGIN
+            RAISERROR('Gagal: Komponen penilaian tidak sesuai dengan kelas yang diambil mahasiswa.', 16, 1);
+            RETURN;
+        END
+    END
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @IDPenilaian = IDPenilaian
+        FROM dbo.Penilaian
+        WHERE IDDetailKRS = @IDDetailKRS;
+
+        IF @IDPenilaian IS NULL
+        BEGIN
+            INSERT INTO dbo.Penilaian (
+                IDDetailKRS,
+                NilaiAkhir,
+                NilaiHuruf,
+                BobotMutu,
+                PersentaseKehadiran,
+                StatusKelulusan
+            )
+            VALUES (
+                @IDDetailKRS,
+                0.00,
+                'E',
+                0.00,
+                ISNULL(@PersentaseKehadiran, 0.00),
+                'Tidak Lulus'
+            );
+
+            SET @IDPenilaian = SCOPE_IDENTITY();
+        END
+        ELSE IF @PersentaseKehadiran IS NOT NULL
+        BEGIN
+            -- Kehadiran di bawah 75% otomatis langsung mengubah StatusKelulusan menjadi 'Tidak Lulus'
+            UPDATE dbo.Penilaian
+            SET
+                PersentaseKehadiran = @PersentaseKehadiran,
+                StatusKelulusan = CASE
+                    WHEN @PersentaseKehadiran < 75.00 THEN 'Tidak Lulus'
+                    ELSE StatusKelulusan
+                END
+            WHERE IDPenilaian = @IDPenilaian;
+        END
+
+        IF @IDKomponenKelas IS NOT NULL
+        BEGIN
+            IF EXISTS (
+                SELECT 1
+                FROM dbo.DetailPenilaian
+                WHERE IDPenilaian = @IDPenilaian
+                  AND IDKomponenKelas = @IDKomponenKelas
+            )
+            BEGIN
+                UPDATE dbo.DetailPenilaian
+                SET Nilai = @Nilai
+                WHERE IDPenilaian = @IDPenilaian
+                  AND IDKomponenKelas = @IDKomponenKelas;
+            END
+            ELSE
+            BEGIN
+                INSERT INTO dbo.DetailPenilaian (IDPenilaian, IDKomponenKelas, Nilai)
+                VALUES (@IDPenilaian, @IDKomponenKelas, @Nilai);
+            END
+        END
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END;
 GO

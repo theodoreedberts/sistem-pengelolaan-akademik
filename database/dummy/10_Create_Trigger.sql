@@ -98,16 +98,17 @@ GO
    [TRIGGER 3] dbo.trg_ValidasiBatasSKS_KRS
    - Path Definisi : database/dummy/10_Create_Trigger.sql
    - Tabel & Event : ON dbo.DetailKRS AFTER INSERT, UPDATE
-   - Fungsi        : Menjaga aturan batas maksimal pengambilan 24 SKS dalam satu
-                     IDKRS per semester. Jika SUM(mk.SKS) > 24, transaksi langsung
-                     di-ROLLBACK.
-   - Terpicu saat  :
-       1. Eksekusi SP dbo.sp_AjukanDetailKRS (database/dummy/11_Create_Stored_Procedure.sql,
-          bagian INSERT INTO dbo.DetailKRS).
-       2. Pengujian SP di database/dummy/12_Testing.sql (EXEC dbo.sp_AjukanDetailKRS).
-       3. Setiap INSERT/UPDATE manual ke tabel dbo.DetailKRS.
+   - Fungsi        : Menjaga aturan batas maksimal pengambilan SKS per semester
+                     berdasarkan IPK terakhir mahasiswa sebelum periode KRS:
+                       * IPK < 1.50        -> maks 12 SKS
+                       * IPK 1.50 - 1.99   -> maks 15 SKS (13-15 SKS)
+                       * IPK 2.00 - 2.49   -> maks 18 SKS (16-18 SKS)
+                       * IPK 2.50 - 2.99   -> maks 21 SKS (19-21 SKS)
+                       * IPK >= 3.00       -> maks 24 SKS (22-24 SKS)
+                       * Sem. 1 (belum IPK)-> maks 20 SKS
+                     Jika SUM(mk.SKS) melebihi batas, transaksi langsung di-ROLLBACK.
    ---------------------------------------------------------------------------- */
--- 3. Trigger Validasi Batas Maksimal Pengambilan 24 SKS per Semester
+-- 3. Trigger Validasi Batas Maksimal Pengambilan SKS Berdasarkan IPK
 CREATE OR ALTER TRIGGER dbo.trg_ValidasiBatasSKS_KRS
 ON dbo.DetailKRS
 AFTER INSERT, UPDATE
@@ -115,17 +116,61 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF EXISTS (
-        SELECT dk.IDKRS
-        FROM dbo.DetailKRS dk
-        INNER JOIN dbo.KelasKuliah kk ON dk.IDKelas = kk.IDKelas
-        INNER JOIN dbo.MataKuliah mk ON kk.KodeMK = mk.KodeMK
-        WHERE dk.IDKRS IN (SELECT DISTINCT IDKRS FROM inserted)
-        GROUP BY dk.IDKRS
-        HAVING SUM(mk.SKS) > 24
+    DECLARE @TotalSKS INT,
+            @BatasSKS INT,
+            @IPKTerakhir DECIMAL(3,2),
+            @PesanError NVARCHAR(300);
+
+    ;WITH AffectedKRS AS (
+        SELECT DISTINCT IDKRS FROM inserted
+    ),
+    RekapKRS AS (
+        SELECT
+            k.IDKRS,
+            SUM(mk.SKS) AS TotalSKS,
+            eval_prev.IPK AS IPKTerakhir,
+            CASE
+                WHEN eval_prev.IPK IS NULL THEN 20
+                WHEN eval_prev.IPK < 1.50 THEN 12
+                WHEN eval_prev.IPK < 2.00 THEN 15
+                WHEN eval_prev.IPK < 2.50 THEN 18
+                WHEN eval_prev.IPK < 3.00 THEN 21
+                ELSE 24
+            END AS BatasSKS
+        FROM AffectedKRS ak
+        INNER JOIN dbo.KRS k ON k.IDKRS = ak.IDKRS
+        INNER JOIN dbo.TahunAkademik ta_k ON ta_k.IDTahunAkademik = k.IDTahunAkademik
+        INNER JOIN dbo.DetailKRS dk ON dk.IDKRS = k.IDKRS
+        INNER JOIN dbo.KelasKuliah kk ON kk.IDKelas = dk.IDKelas
+        INNER JOIN dbo.MataKuliah mk ON mk.KodeMK = kk.KodeMK
+        OUTER APPLY (
+            SELECT TOP 1 e.IPK
+            FROM dbo.EvaluasiSemester e
+            INNER JOIN dbo.TahunAkademik ta_e ON ta_e.IDTahunAkademik = e.IDTahunAkademik
+            WHERE e.NIM = k.NIM
+              AND ta_e.NomorUrut < ta_k.NomorUrut
+            ORDER BY ta_e.NomorUrut DESC
+        ) eval_prev
+        GROUP BY k.IDKRS, eval_prev.IPK
     )
+    SELECT TOP 1
+        @TotalSKS = TotalSKS,
+        @BatasSKS = BatasSKS,
+        @IPKTerakhir = IPKTerakhir
+    FROM RekapKRS
+    WHERE TotalSKS > BatasSKS;
+
+    IF @TotalSKS IS NOT NULL
     BEGIN
-        RAISERROR('Gagal: Total pengambilan SKS dalam satu semester melebihi batas maksimal (24 SKS).', 16, 1);
+        IF @IPKTerakhir IS NULL
+            SET @PesanError = N'Gagal: Total pengambilan SKS (' + CAST(@TotalSKS AS NVARCHAR(10))
+                + N' SKS) melebihi batas maksimal semester pertama (' + CAST(@BatasSKS AS NVARCHAR(10)) + N' SKS).';
+        ELSE
+            SET @PesanError = N'Gagal: Total pengambilan SKS (' + CAST(@TotalSKS AS NVARCHAR(10))
+                + N' SKS) melebihi batas maksimal berdasarkan IPK Anda (IPK '
+                + CONVERT(NVARCHAR(10), @IPKTerakhir) + N' -> maks ' + CAST(@BatasSKS AS NVARCHAR(10)) + N' SKS).';
+
+        RAISERROR(@PesanError, 16, 1);
         ROLLBACK TRANSACTION;
         RETURN;
     END
