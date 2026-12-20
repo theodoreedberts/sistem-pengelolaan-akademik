@@ -216,6 +216,14 @@
                     </svg>
                     Analitik ML &amp; Arsitektur SQL
                 </button>
+                <button onclick="switchTab('sp')" id="tab-btn-sp"
+                    class="tab-btn group inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-600 hover:text-ink hover:border-zinc-300 whitespace-nowrap transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                    </svg>
+                    Operasional SP SQL
+                </button>
             </nav>
         </div>
     </header>
@@ -818,6 +826,203 @@
             </div>
         </section>
 
+    
+        <!-- =====================================================================
+             VIEW 4: OPERASIONAL STORED PROCEDURE (SEMUA 6 SP SQL SERVER)
+             - Memanggil endpoint POST /api/sp/* dan GET /api/sp/options di main.py
+             ===================================================================== -->
+        <section id="view-sp" class="hidden space-y-6 animate-enter">
+            <div class="bg-white rounded-xl border border-zinc-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <h2 class="font-display font-bold text-base sm:text-lg text-ink">Operasional 6 Stored Procedure SQL Server</h2>
+                    <p class="text-xs sm:text-sm text-zinc-500 mt-0.5">Eksekusi seluruh Stored Procedure <span class="font-mono text-zinc-700">SistemAkademik</span> langsung dari website. Validasi &amp; trigger SQL Server akan tampil otomatis jika terjadi error.</p>
+                </div>
+                <button onclick="loadSPOptions()"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-semibold text-zinc-800 transition-colors self-start md:self-auto">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Muat Ulang Opsi Dropdown
+                </button>
+            </div>
+
+            <!-- Global Feedback Alert -->
+            <div id="sp-status-banner" class="hidden rounded-xl border p-4 text-xs leading-relaxed"></div>
+
+            <!-- 6 SP Cards Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- SP 1: sp_AjukanDetailKRS -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 text-navy font-semibold">SP 1 • Memicu 2 Trigger</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_AjukanDetailKRS</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Validasi kuota kelas, prasyarat MK, &amp; batas 24 SKS serta buat header penilaian otomatis.</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDKRS</label>
+                            <select id="sp1-idkrs" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDKelas</label>
+                            <select id="sp1-idkelas" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <button onclick="execSP1()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-blue-900 text-white text-xs font-semibold transition-colors">
+                            Jalankan sp_AjukanDetailKRS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SP 2: sp_HitungNilaiAkhirKelas -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emeraldDeep font-semibold">SP 2 • Memanggil 3 Function</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_HitungNilaiAkhirKelas</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Menghitung NilaiAkhir, NilaiHuruf, BobotMutu, &amp; StatusKelulusan satu kelas (wajib bobot 100%).</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDKelas</label>
+                            <select id="sp2-idkelas" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <button onclick="execSP2()" class="w-full py-2.5 px-4 rounded-lg bg-emeraldDeep hover:bg-emerald-800 text-white text-xs font-semibold transition-colors">
+                            Jalankan sp_HitungNilaiAkhirKelas
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SP 3: sp_ProsesEvaluasiSemester -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emeraldDeep font-semibold">SP 3 • Memanggil 1 Function</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_ProsesEvaluasiSemester</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Merekap IPS, IPK, SKSKumulatif, &amp; StatusEvaluasi ke tabel <span class="font-mono">EvaluasiSemester</span>.</p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDTahunAkademik</label>
+                            <select id="sp3-idta" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <button onclick="execSP3()" class="w-full py-2.5 px-4 rounded-lg bg-emeraldDeep hover:bg-emerald-800 text-white text-xs font-semibold transition-colors">
+                            Jalankan sp_ProsesEvaluasiSemester
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SP 4: sp_UbahStatusAkademikMahasiswa -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amberDeep font-semibold">SP 4 • Memicu Audit Trigger</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_UbahStatusAkademikMahasiswa</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Memperbarui status mahasiswa &amp; mencatat riwayatnya ke <span class="font-mono">RiwayatStatusAkademik</span>.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@NIM</label>
+                            <select id="sp4-nim" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDTahunAkademik</label>
+                            <select id="sp4-idta" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@StatusBaru</label>
+                            <select id="sp4-status" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                                <option value="Aktif">Aktif</option>
+                                <option value="Cuti">Cuti</option>
+                                <option value="Lulus">Lulus</option>
+                                <option value="DO">DO</option>
+                                <option value="Mengundurkan Diri">Mengundurkan Diri</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@Keterangan</label>
+                            <input type="text" id="sp4-ket" placeholder="Contoh: Cuti akademik resmi sesuai SK Rektor"
+                                class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                        </div>
+                    </div>
+                    <button onclick="execSP4()" class="w-full py-2.5 px-4 rounded-lg bg-amberDeep hover:bg-amber-800 text-white text-xs font-semibold transition-colors">
+                        Jalankan sp_UbahStatusAkademikMahasiswa
+                    </button>
+                </div>
+
+                <!-- SP 5: sp_EkstrakDatasetML_BySemester -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 text-navy font-semibold">SP 5 • Sumber Dataset ML</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_EkstrakDatasetML_BySemester</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Menarik dataset fitur ML dari <span class="font-mono">vw_DatasetML_PrediksiKelulusan</span> beserta <span class="font-mono">TrenPerubahanIPS</span>.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@BatasSemesterKe</label>
+                            <input type="number" id="sp5-batas" min="1" max="14" value="4"
+                                class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@HanyaDataTraining</label>
+                            <select id="sp5-training" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                                <option value="true">1 — Data Training (Berlabel)</option>
+                                <option value="false">0 — Data Aktif / Inferensi</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="execSP5()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-blue-900 text-white text-xs font-semibold transition-colors">
+                        Jalankan sp_EkstrakDatasetML_BySemester
+                    </button>
+                </div>
+
+                <!-- SP 6: sp_JalankanSiklusAkhirSemester -->
+                <div class="bg-white rounded-xl border border-zinc-200 p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-zinc-100 pb-3">
+                        <div>
+                            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-rose-50 text-crimsonDeep font-semibold">SP 6 • Master Orkestrator</span>
+                            <h3 class="font-display font-bold text-sm text-ink mt-1.5 font-mono">dbo.sp_JalankanSiklusAkhirSemester</h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">Menjalankan berurutan: SP 2 &rarr; SP 3 &rarr; SP 4 (kelulusan otomatis) &rarr; SP 5 (ekstrak dataset ML).</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@IDTahunAkademik</label>
+                            <select id="sp6-idta" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">@BatasSemesterML</label>
+                            <input type="number" id="sp6-batas" min="1" max="14" value="4"
+                                class="w-full px-3 py-2 text-xs font-mono bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy">
+                        </div>
+                    </div>
+                    <button onclick="execSP6()" class="w-full py-2.5 px-4 rounded-lg bg-crimsonDeep hover:bg-rose-800 text-white text-xs font-semibold transition-colors">
+                        Jalankan sp_JalankanSiklusAkhirSemester
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Table for SP 5 / SP 6 -->
+            <div id="sp-result-container" class="hidden bg-white rounded-xl border border-zinc-200 overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between">
+                    <h3 id="sp-result-title" class="font-display font-bold text-sm text-ink">Hasil Output Stored Procedure</h3>
+                    <span id="sp-result-count" class="text-xs font-mono px-2.5 py-1 rounded bg-zinc-100 text-zinc-700">0 baris</span>
+                </div>
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead id="sp-result-thead" class="bg-zinc-50 sticky top-0 border-b border-zinc-200 font-mono text-[11px] text-zinc-600"></thead>
+                        <tbody id="sp-result-tbody" class="divide-y divide-zinc-100 font-mono text-[11px]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
     </main>
 
     <!-- FOOTER -->
@@ -1207,7 +1412,7 @@
 
         // 5. TAB NAVIGATION & SIMULATOR LOGIC
         function switchTab(tabName) {
-            ["dashboard", "simulator", "analytics"].forEach(name => {
+            ["dashboard", "simulator", "analytics", "sp"].forEach(name => {
                 document.getElementById(`view-${name}`).classList.add("hidden");
                 const btn = document.getElementById(`tab-btn-${name}`);
                 btn.classList.remove("border-navy", "text-navy", "font-semibold");
@@ -1220,6 +1425,7 @@
             activeBtn.classList.add("border-navy", "text-navy", "font-semibold");
 
             if (tabName === "simulator") runSimulation();
+            if (tabName === "sp" && !spOptionsLoaded) loadSPOptions();
         }
 
         function loadStudentIntoSimulator(nim) {
@@ -1560,6 +1766,140 @@
                 `;
                 renderAnalyticsCharts();
             }
+        }
+
+        
+        // =========================================================================
+        // 8. OPERASIONAL 6 STORED PROCEDURE SQL SERVER (TAB 4: "Operasional SP SQL")
+        // =========================================================================
+        const API_BASE = "http://127.0.0.1:8000";
+        let spOptionsLoaded = false;
+
+        function showSPStatus(type, title, message) {
+            const box = document.getElementById("sp-status-banner");
+            box.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "text-emerald-950", "bg-rose-50", "border-rose-200", "text-rose-950", "bg-blue-50", "border-blue-200", "text-blue-950");
+            if (type === "success") {
+                box.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-950");
+            } else if (type === "error") {
+                box.classList.add("bg-rose-50", "border-rose-200", "text-rose-950");
+            } else {
+                box.classList.add("bg-blue-50", "border-blue-200", "text-blue-950");
+            }
+            box.innerHTML = `<div class="font-bold font-mono mb-0.5">${title}</div><div>${message}</div>`;
+        }
+
+        function fillSelect(id, items, valueKey, labelKey) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (!items || items.length === 0) {
+                el.innerHTML = `<option value="">-- Tidak ada data --</option>`;
+                return;
+            }
+            el.innerHTML = items.map(item => `<option value="${item[valueKey]}">${item[labelKey]}</option>`).join("");
+        }
+
+        async function loadSPOptions() {
+            try {
+                const res = await fetch(`${API_BASE}/api/sp/options`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || `HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                fillSelect("sp1-idkrs", data.krs, "IDKRS", "Label");
+                fillSelect("sp1-idkelas", data.kelas, "IDKelas", "Label");
+                fillSelect("sp2-idkelas", data.kelas, "IDKelas", "Label");
+                fillSelect("sp3-idta", data.tahunAkademik, "IDTahunAkademik", "Label");
+                fillSelect("sp4-nim", data.mahasiswa, "NIM", "Label");
+                fillSelect("sp4-idta", data.tahunAkademik, "IDTahunAkademik", "Label");
+                fillSelect("sp6-idta", data.tahunAkademik, "IDTahunAkademik", "Label");
+                spOptionsLoaded = true;
+            } catch (err) {
+                showSPStatus("error", "Gagal Memuat Opsi Dropdown", err.message);
+            }
+        }
+
+        function renderSPTable(title, columns, rows) {
+            const container = document.getElementById("sp-result-container");
+            const thead = document.getElementById("sp-result-thead");
+            const tbody = document.getElementById("sp-result-tbody");
+            document.getElementById("sp-result-title").textContent = title;
+            document.getElementById("sp-result-count").textContent = `${rows.length} baris`;
+            if (!columns || columns.length === 0) {
+                thead.innerHTML = "";
+                tbody.innerHTML = `<tr><td class="p-4 text-zinc-500">Tidak ada baris yang dikembalikan.</td></tr>`;
+            } else {
+                thead.innerHTML = `<tr>${columns.map(c => `<th class="py-2.5 px-3 whitespace-nowrap">${c}</th>`).join("")}</tr>`;
+                tbody.innerHTML = rows.slice(0, 200).map(r =>
+                    `<tr class="hover:bg-zinc-50">${columns.map(c => `<td class="py-2 px-3 whitespace-nowrap">${r[c] === null || r[c] === undefined ? '<span class="text-zinc-400">NULL</span>' : r[c]}</td>`).join("")}</tr>`
+                ).join("");
+            }
+            container.classList.remove("hidden");
+        }
+
+        async function callSPEndpoint(url, payload, spLabel, showTable = false) {
+            showSPStatus("info", `Menjalankan ${spLabel}...`, "Mengirim permintaan ke FastAPI &amp; SQL Server.");
+            try {
+                const res = await fetch(`${API_BASE}${url}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(body.detail || `HTTP ${res.status}`);
+                }
+                showSPStatus("success", `${spLabel} Berhasil`, body.message || "Eksekusi selesai.");
+                if (showTable && Array.isArray(body.data)) {
+                    renderSPTable(`Hasil Output: ${spLabel}`, body.columns || [], body.data);
+                }
+                if (url !== "/api/sp/ekstrak-dataset-ml" && url !== "/api/sp/ajukan-detail-krs") {
+                    initDashboard();
+                }
+            } catch (err) {
+                showSPStatus("error", `${spLabel} Ditolak / Gagal`, err.message);
+            }
+        }
+
+        function execSP1() {
+            const IDKRS = parseInt(document.getElementById("sp1-idkrs").value);
+            const IDKelas = parseInt(document.getElementById("sp1-idkelas").value);
+            if (!IDKRS || !IDKelas) return showSPStatus("error", "Validasi Input", "Pilih IDKRS dan IDKelas terlebih dahulu.");
+            callSPEndpoint("/api/sp/ajukan-detail-krs", { IDKRS, IDKelas }, "dbo.sp_AjukanDetailKRS");
+        }
+
+        function execSP2() {
+            const IDKelas = parseInt(document.getElementById("sp2-idkelas").value);
+            if (!IDKelas) return showSPStatus("error", "Validasi Input", "Pilih IDKelas terlebih dahulu.");
+            callSPEndpoint("/api/sp/hitung-nilai-akhir-kelas", { IDKelas }, "dbo.sp_HitungNilaiAkhirKelas");
+        }
+
+        function execSP3() {
+            const IDTahunAkademik = parseInt(document.getElementById("sp3-idta").value);
+            if (!IDTahunAkademik) return showSPStatus("error", "Validasi Input", "Pilih IDTahunAkademik terlebih dahulu.");
+            callSPEndpoint("/api/sp/proses-evaluasi-semester", { IDTahunAkademik }, "dbo.sp_ProsesEvaluasiSemester");
+        }
+
+        function execSP4() {
+            const NIM = document.getElementById("sp4-nim").value;
+            const IDTahunAkademik = parseInt(document.getElementById("sp4-idta").value);
+            const StatusBaru = document.getElementById("sp4-status").value;
+            const Keterangan = document.getElementById("sp4-ket").value.trim() || null;
+            if (!NIM || !IDTahunAkademik) return showSPStatus("error", "Validasi Input", "Pilih NIM dan IDTahunAkademik terlebih dahulu.");
+            callSPEndpoint("/api/sp/ubah-status-akademik", { NIM, IDTahunAkademik, StatusBaru, Keterangan }, "dbo.sp_UbahStatusAkademikMahasiswa");
+        }
+
+        function execSP5() {
+            const BatasSemesterKe = parseInt(document.getElementById("sp5-batas").value) || 4;
+            const HanyaDataTraining = document.getElementById("sp5-training").value === "true";
+            callSPEndpoint("/api/sp/ekstrak-dataset-ml", { BatasSemesterKe, HanyaDataTraining }, "dbo.sp_EkstrakDatasetML_BySemester", true);
+        }
+
+        function execSP6() {
+            const IDTahunAkademik = parseInt(document.getElementById("sp6-idta").value);
+            const BatasSemesterML = parseInt(document.getElementById("sp6-batas").value) || 4;
+            if (!IDTahunAkademik) return showSPStatus("error", "Validasi Input", "Pilih IDTahunAkademik terlebih dahulu.");
+            callSPEndpoint("/api/sp/jalankan-siklus-akhir-semester", { IDTahunAkademik, BatasSemesterML }, "dbo.sp_JalankanSiklusAkhirSemester", true);
         }
 
         window.addEventListener("DOMContentLoaded", () => {
