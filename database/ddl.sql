@@ -3,7 +3,27 @@ CREATE DATABASE SistemAkademik;
 GO
 USE SistemAkademik;
 GO
-
+/* Satu-satunya tabel baru yang ditambahkan. Tidak mengubah 19 tabel akademik. */
+IF OBJECT_ID('dbo.AppUser','U') IS NULL
+BEGIN
+ CREATE TABLE dbo.AppUser(
+   UserID INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_AppUser PRIMARY KEY,
+   Username VARCHAR(80) NOT NULL CONSTRAINT UQ_AppUser_Username UNIQUE,
+   PasswordHash VARCHAR(255) NOT NULL,
+   Role VARCHAR(15) NOT NULL,
+   NIM VARCHAR(15) NULL,
+   IDDosen INT NULL,
+   IsActive BIT NOT NULL CONSTRAINT DF_AppUser_IsActive DEFAULT 1,
+   CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_AppUser_CreatedAt DEFAULT SYSDATETIME(),
+   CONSTRAINT CK_AppUser_Role CHECK(Role IN ('admin','dosen','mahasiswa')),
+   CONSTRAINT CK_AppUser_Link CHECK(
+      (Role='mahasiswa' AND NIM IS NOT NULL AND IDDosen IS NULL) OR
+      (Role='dosen' AND IDDosen IS NOT NULL AND NIM IS NULL) OR
+      (Role='admin' AND NIM IS NULL AND IDDosen IS NULL))
+ );
+END;
+GO
+    
 /* =========================== A. DATA MASTER =========================== */
 CREATE TABLE dbo.ProgramStudi (
     IDProgramStudi   INT IDENTITY(1,1) NOT NULL,
