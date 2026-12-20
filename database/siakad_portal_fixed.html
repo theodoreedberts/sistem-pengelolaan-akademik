@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIAKAD — Masuk Portal Akademik</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        canvas: '#FAF9F6',
+                        ink: '#111827',
+                        navy: '#1E3A8A',
+                        emeraldDeep: '#047857',
+                        amberDeep: '#B45309',
+                        crimsonDeep: '#BE123C',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF9F6;
+            color: #111827;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .hero-panel {
+            background:
+                radial-gradient(circle at 18% 20%, rgba(59, 130, 246, 0.28), transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.16), transparent 42%),
+                linear-gradient(155deg, #0F172A 0%, #172554 52%, #1E3A8A 100%);
+        }
+
+        .hero-grid {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-up {
+            animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <div class="flex-1 grid lg:grid-cols-12 min-h-screen">
+
+        <!-- LEFT BRAND & PORTAL OVERVIEW PANEL -->
+        <section class="hidden lg:flex lg:col-span-6 xl:col-span-7 hero-panel relative overflow-hidden text-white p-12 xl:p-16 flex-col justify-between">
+            <div class="hero-grid absolute inset-0 pointer-events-none"></div>
+
+            <!-- Brand Header -->
+            <div class="relative z-10 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/20 backdrop-blur-xs flex items-center justify-center shadow-sm">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="font-display font-bold text-lg tracking-tight">SIAKAD Predictor</div>
+                        <div class="text-xs text-blue-200/80 font-mono">SistemAkademik · SQL Server</div>
+                    </div>
+                </div>
+
+                <!-- Live DB Status Pill -->
+                <div id="db-status-pill"
+                    class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs text-blue-100 backdrop-blur-xs">
+                    <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+                    <span id="db-status-text" class="font-mono text-[11px]">Memeriksa koneksi...</span>
+                </div>
+            </div>
+
+            <!-- Main Headline & Role Cards -->
+            <div class="relative z-10 max-w-xl space-y-8 my-auto py-10">
+                <div>
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-mono uppercase tracking-wider text-blue-100">
+                        Single Sign-On · Multi-Role Portal
+                    </span>
+                    <h1 class="font-display font-extrabold text-4xl xl:text-[42px] leading-[1.15] tracking-tight mt-5">
+                        Sistem Informasi Akademik Terintegrasi
+                    </h1>
+                    <p class="mt-4 text-sm xl:text-base text-blue-100/85 leading-relaxed">
+                        Satu gerbang autentikasi yang secara otomatis mengarahkan setiap pengguna ke ruang kerja sesuai perannya — aman, terpisah, dan terhubung langsung ke SQL Server.
+                    </p>
+                </div>
+
+                <!-- 3 Role Overview Cards -->
+                <div class="grid grid-cols-1 gap-3">
+                    <div class="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.07] border border-white/12 backdrop-blur-xs">
+                        <div class="w-9 h-9 rounded-xl bg-blue-500/25 border border-blue-300/25 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-blue-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-white">Administrator</div>
+                            <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">
+                                Dashboard Prediksi Kelulusan Random Forest, What-If Simulator, Summary Report &amp; Operasional SP SQL.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.07] border border-white/12 backdrop-blur-xs">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/25 border border-emerald-300/25 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-white">Dosen Pengampu</div>
+                            <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">
+                                Monitoring kelas diampu, validasi bobot komponen 100%, serta perhitungan nilai akhir kelas otomatis.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3.5 p-4 rounded-2xl bg-white/[0.07] border border-white/12 backdrop-blur-xs">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/25 border border-amber-300/25 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 text-amber-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-white">Mahasiswa</div>
+                            <p class="text-xs text-blue-100/75 mt-0.5 leading-relaxed">
+                                Pengajuan Kartu Rencana Studi (KRS) semester aktif dengan validasi kuota, prasyarat, batas 24 SKS &amp; KHS.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="relative z-10 flex items-center justify-between text-xs text-blue-200/70 border-t border-white/10 pt-5">
+                <span>Basis Data &amp; Machine Learning</span>
+                <span class="font-mono">FastAPI · SQL Server · Random Forest</span>
+            </div>
+        </section>
+
+        <!-- RIGHT LOGIN FORM PANEL -->
+        <section class="lg:col-span-6 xl:col-span-5 flex flex-col items-center justify-center p-6 sm:p-10 bg-canvas">
+            <div class="w-full max-w-md animate-fade-up">
+
+                <!-- Mobile Brand Header -->
+                <div class="flex lg:hidden items-center gap-3 mb-7">
+                    <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="font-display font-bold text-lg text-ink leading-tight">SIAKAD Predictor</div>
+                        <div class="text-xs text-zinc-500 font-mono">SistemAkademik Portal</div>
+                    </div>
+                </div>
+
+                <!-- Login Card -->
+                <div class="bg-white border border-zinc-200 rounded-2xl p-7 sm:p-8 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-blue-50 text-navy border border-blue-200/70">
+                            SIAKAD AUTH
+                        </span>
+                        <span class="text-[11px] font-mono text-zinc-400">dbo.AppUser</span>
+                    </div>
+
+                    <h2 class="font-display font-extrabold text-2xl sm:text-[26px] tracking-tight text-ink mt-4">
+                        Masuk ke Akun Anda
+                    </h2>
+                    <p class="text-sm text-zinc-500 mt-1.5">
+                        Gunakan kredensial akademik Anda. Sistem akan mengarahkan otomatis ke dashboard sesuai peran.
+                    </p>
+
+                    <form id="login-form" class="mt-7 space-y-5">
+                        <!-- Username -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-2" for="username">
+                                Username / NIM / NIDN
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-400 pointer-events-none">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                    </svg>
+                                </span>
+                                <input id="username" autocomplete="username" required
+                                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 pl-10 pr-4 py-3 text-sm text-ink placeholder:text-zinc-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 transition-all"
+                                    placeholder="Masukkan username, NIM, atau NIDN">
+                            </div>
+                        </div>
+
+                        <!-- Password -->
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-2" for="password">
+                                Password
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-400 pointer-events-none">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                    </svg>
+                                </span>
+                                <input id="password" type="password" autocomplete="current-password" required
+                                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 pl-10 pr-11 py-3 text-sm text-ink placeholder:text-zinc-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/20 transition-all"
+                                    placeholder="Masukkan password">
+                                <button type="button" id="toggle-password" onclick="togglePasswordVisibility()"
+                                    aria-label="Tampilkan atau sembunyikan password"
+                                    class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-400 hover:text-zinc-700 transition-colors">
+                                    <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Error Banner -->
+                        <div id="login-error"
+                            class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-crimsonDeep font-medium">
+                        </div>
+
+                        <!-- Submit Button -->
+                        <button id="login-submit" type="submit"
+                            class="w-full rounded-xl bg-navy hover:bg-blue-950 text-white py-3 px-4 text-sm font-semibold shadow-xs transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                            <span id="login-btn-text">Masuk ke Portal</span>
+                            <svg id="login-btn-arrow" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                            </svg>
+                        </button>
+                    </form>
+
+                    <!-- Role Format Guide -->
+                    <div class="mt-7 pt-5 border-t border-zinc-100">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">
+                            Panduan Format Login
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="p-2 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                                <div class="text-[11px] font-bold text-ink">Admin</div>
+                                <div class="text-[10px] font-mono text-zinc-500 mt-0.5">Username</div>
+                            </div>
+                            <div class="p-2 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                                <div class="text-[11px] font-bold text-ink">Dosen</div>
+                                <div class="text-[10px] font-mono text-zinc-500 mt-0.5">NIDN</div>
+                            </div>
+                            <div class="p-2 rounded-lg bg-zinc-50 border border-zinc-200/70">
+                                <div class="text-[11px] font-bold text-ink">Mahasiswa</div>
+                                <div class="text-[10px] font-mono text-zinc-500 mt-0.5">NIM</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-center text-xs text-zinc-400 mt-5">
+                    SIAKAD Academic Portal · Hak akses divalidasi langsung di server
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const API = (window.location.protocol === 'http:' || window.location.protocol === 'https:') && window.location.port === '8000'
+            ? window.location.origin
+            : 'http://127.0.0.1:8000';
+        const STORAGE_TOKEN_KEY = 'siakad_token';
+        const STORAGE_USER_KEY = 'siakad_user';
+
+        const $ = id => document.getElementById(id);
+
+        function clearSessionStorage() {
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            localStorage.removeItem(STORAGE_USER_KEY);
+        }
+
+        function getDashboardPathForRole(role) {
+            if (role === 'admin') return '/dashboard-admin';
+            if (role === 'dosen') return '/dashboard-dosen';
+            if (role === 'mahasiswa') return '/dashboard-mahasiswa';
+            return '/';
+        }
+
+        function tunnelToRoleDashboard(role, accessToken) {
+            const targetPath = getDashboardPathForRole(role);
+            if (window.location.origin === API) {
+                window.location.href = targetPath;
+            } else {
+                window.location.href = API + targetPath + '#token=' + encodeURIComponent(accessToken);
+            }
+        }
+
+        function togglePasswordVisibility() {
+            const input = $('password');
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+        }
+
+        async function api(path, options = {}) {
+            const token = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+            const headers = { ...(options.headers || {}), 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = 'Bearer ' + token;
+            const res = await fetch(API + path, { ...options, headers });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+            return body;
+        }
+
+        async function checkHealth() {
+            const dot = $('db-status-dot');
+            const txt = $('db-status-text');
+            if (!dot || !txt) return;
+            try {
+                const res = await fetch(API + '/api/health');
+                const body = await res.json().catch(() => ({}));
+                if (res.ok && body.status === 'connected') {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    txt.textContent = `SQL Server Terhubung (${body.database || 'SistemAkademik'})`;
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                    txt.textContent = 'SQL Server Terputus';
+                }
+            } catch (_) {
+                dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                txt.textContent = 'Backend Offline';
+            }
+        }
+
+        $('login-form').addEventListener('submit', async e => {
+            e.preventDefault();
+            $('login-error').classList.add('hidden');
+            $('login-submit').disabled = true;
+            $('login-btn-text').textContent = 'Memverifikasi...';
+
+            try {
+                const r = await api('/api/auth/login', {
+                    method: 'POST',
+                    headers: {},
+                    body: JSON.stringify({
+                        username: $('username').value.trim(),
+                        password: $('password').value
+                    })
+                });
+
+                localStorage.setItem(STORAGE_TOKEN_KEY, r.access_token);
+                localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(r.user));
+                tunnelToRoleDashboard(r.user.role, r.access_token);
+            } catch (err) {
+                $('login-error').textContent = err.message || 'Gagal melakukan login.';
+                $('login-error').classList.remove('hidden');
+            } finally {
+                $('login-submit').disabled = false;
+                $('login-btn-text').textContent = 'Masuk ke Portal';
+            }
+        });
+
+        async function restoreSession() {
+            const existingToken = localStorage.getItem(STORAGE_TOKEN_KEY);
+            if (!existingToken) return;
+            try {
+                const res = await api('/api/auth/me');
+                if (res && res.user && res.user.role) {
+                    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(res.user));
+                    tunnelToRoleDashboard(res.user.role, existingToken);
+                }
+            } catch (_) {
+                clearSessionStorage();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            checkHealth();
+            restoreSession();
+        });
+    </script>
+</body>
+
+</html>

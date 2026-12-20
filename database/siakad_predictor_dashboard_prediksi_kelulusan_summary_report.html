@@ -146,6 +146,16 @@
 
 <body class="min-h-screen flex flex-col">
 
+    <!-- AUTH GUARD OVERLAY (Sembunyikan konten sampai sesi admin terverifikasi) -->
+    <div id="auth-guard-overlay"
+        class="fixed inset-0 z-50 bg-canvas flex items-center justify-center p-6 no-print">
+        <div class="bg-white border border-zinc-200 rounded-2xl px-6 py-5 shadow-sm text-center max-w-sm w-full">
+            <div class="w-10 h-10 mx-auto rounded-xl bg-navy text-white flex items-center justify-center font-bold">S</div>
+            <div class="font-display font-bold text-sm text-ink mt-3">Memverifikasi Sesi Administrator...</div>
+            <p class="text-xs text-zinc-500 mt-1">Mengamankan akses dashboard SIAKAD Predictor.</p>
+        </div>
+    </div>
+
     <!-- TOP HEADER & CONTEXT BAR -->
     <header class="bg-white border-b border-zinc-200 sticky top-0 z-30 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -175,8 +185,8 @@
                     </div>
                 </div>
 
-                <!-- Model Telemetry Pill & Navigation Tabs -->
-                <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <!-- Model Telemetry Pill & Admin Session Controls -->
+                <div class="flex flex-wrap items-center gap-2.5">
                     <div
                         class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
                         <span class="w-2 h-2 rounded-full bg-emeraldDeep animate-pulse"></span>
@@ -186,6 +196,15 @@
                         <span class="hidden md:inline text-emerald-300">|</span>
                         <span id="hdr-rf-recall" class="hidden md:inline font-mono font-semibold tabular-nums">DO
                             Recall: --%</span>
+                    </div>
+                    <div
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 text-xs text-zinc-700">
+                        <span class="font-semibold text-ink" id="hdr-admin-user">admin</span>
+                        <span class="text-zinc-300">|</span>
+                        <button onclick="logoutAdmin()"
+                            class="font-semibold text-crimsonDeep hover:underline transition-colors">
+                            Keluar
+                        </button>
                     </div>
                 </div>
             </div>
@@ -1036,6 +1055,91 @@
 
     <!-- JAVASCRIPT LOGIC & ML INFERENCE ENGINE -->
     <script>
+        // 0. AUTENTIKASI ADMIN & KONFIGURASI API
+        const API_BASE = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.port === "8000"
+            ? window.location.origin
+            : "http://127.0.0.1:8000";
+        const STORAGE_TOKEN_KEY = "siakad_token";
+        const STORAGE_USER_KEY = "siakad_user";
+        let adminToken = "";
+
+        function extractAdminToken() {
+            const hash = window.location.hash || "";
+            if (hash.startsWith("#token=")) {
+                const incoming = decodeURIComponent(hash.slice("#token=".length)).trim();
+                if (incoming) {
+                    localStorage.setItem(STORAGE_TOKEN_KEY, incoming);
+                }
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+                }
+            }
+            adminToken = localStorage.getItem(STORAGE_TOKEN_KEY) || "";
+            return adminToken;
+        }
+
+        function authHeaders(extra = {}) {
+            const headers = { ...extra };
+            if (adminToken) {
+                headers["Authorization"] = `Bearer ${adminToken}`;
+            }
+            return headers;
+        }
+
+        function redirectToLogin() {
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            localStorage.removeItem(STORAGE_USER_KEY);
+            if (window.location.protocol === "file:") {
+                window.location.href = "siakad_portal_fixed.html";
+            } else {
+                window.location.href = "/";
+            }
+        }
+
+        async function logoutAdmin() {
+            try {
+                await fetch(`${API_BASE}/api/auth/logout`, {
+                    method: "POST",
+                    headers: authHeaders()
+                });
+            } catch (_) {
+                // Abaikan error jaringan saat logout
+            }
+            redirectToLogin();
+        }
+
+        async function verifyAdminSession() {
+            const token = extractAdminToken();
+            if (!token) {
+                redirectToLogin();
+                return false;
+            }
+            try {
+                const res = await fetch(`${API_BASE}/api/auth/me`, {
+                    headers: authHeaders()
+                });
+                if (!res.ok) {
+                    redirectToLogin();
+                    return false;
+                }
+                const payload = await res.json();
+                const user = payload && payload.user;
+                if (!user || user.role !== "admin") {
+                    redirectToLogin();
+                    return false;
+                }
+                localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
+                const userEl = document.getElementById("hdr-admin-user");
+                if (userEl) userEl.textContent = `${user.username} (Admin)`;
+                const overlay = document.getElementById("auth-guard-overlay");
+                if (overlay) overlay.classList.add("hidden");
+                return true;
+            } catch (_) {
+                redirectToLogin();
+                return false;
+            }
+        }
+
         // 1. STATE DATA MAHASISWA & METRIK ML (Diisi langsung dari API SQL Server SistemAkademik)
         const studentsData = [];
         let selectedNIM = "";
@@ -1526,11 +1630,15 @@
             clearTimeout(simDebounceTimer);
             simDebounceTimer = setTimeout(async () => {
                 try {
-                    const res = await fetch("http://127.0.0.1:8000/api/simulate", {
+                    const res = await fetch(`${API_BASE}/api/simulate`, {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: authHeaders({ "Content-Type": "application/json" }),
                         body: JSON.stringify(simData)
                     });
+                    if (res.status === 401 || res.status === 403) {
+                        redirectToLogin();
+                        return;
+                    }
                     if (res.ok) {
                         const mlRes = await res.json();
                         const realPred = predictStudentOutcome(simData, mlRes);
@@ -1692,7 +1800,13 @@
             tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-zinc-500">Menghubungkan ke database SQL Server...</td></tr>`;
 
             try {
-                const res = await fetch("http://127.0.0.1:8000/api/students");
+                const res = await fetch(`${API_BASE}/api/students`, {
+                    headers: authHeaders()
+                });
+                if (res.status === 401 || res.status === 403) {
+                    redirectToLogin();
+                    return;
+                }
                 if (!res.ok) {
                     const errBody = await res.json().catch(() => ({}));
                     throw new Error(errBody.detail || `HTTP ${res.status}`);
@@ -1772,7 +1886,6 @@
         // =========================================================================
         // 8. OPERASIONAL 6 STORED PROCEDURE SQL SERVER (TAB 4: "Operasional SP SQL")
         // =========================================================================
-        const API_BASE = "http://127.0.0.1:8000";
         let spOptionsLoaded = false;
 
         function showSPStatus(type, title, message) {
@@ -1800,7 +1913,13 @@
 
         async function loadSPOptions() {
             try {
-                const res = await fetch(`${API_BASE}/api/sp/options`);
+                const res = await fetch(`${API_BASE}/api/sp/options`, {
+                    headers: authHeaders()
+                });
+                if (res.status === 401 || res.status === 403) {
+                    redirectToLogin();
+                    return;
+                }
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
                     throw new Error(err.detail || `HTTP ${res.status}`);
@@ -1842,9 +1961,13 @@
             try {
                 const res = await fetch(`${API_BASE}${url}`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: authHeaders({ "Content-Type": "application/json" }),
                     body: JSON.stringify(payload)
                 });
+                if (res.status === 401 || res.status === 403) {
+                    redirectToLogin();
+                    return;
+                }
                 const body = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     throw new Error(body.detail || `HTTP ${res.status}`);
@@ -1902,8 +2025,11 @@
             callSPEndpoint("/api/sp/jalankan-siklus-akhir-semester", { IDTahunAkademik, BatasSemesterML }, "dbo.sp_JalankanSiklusAkhirSemester", true);
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
-            initDashboard();
+        window.addEventListener("DOMContentLoaded", async () => {
+            const ok = await verifyAdminSession();
+            if (ok) {
+                initDashboard();
+            }
         });
     </script>
 </body>

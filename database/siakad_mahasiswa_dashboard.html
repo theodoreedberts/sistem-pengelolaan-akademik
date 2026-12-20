@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<!-- ==========================================================================
+     SIAKAD Mahasiswa — Dashboard Khusus Pengajuan KRS
+     Path File : database/siakad_mahasiswa_dashboard.html
+     Hak Akses : KHUSUS ROLE 'mahasiswa' (terpisah dari Admin & Dosen)
+     Desain    : Diselaraskan penuh dengan Dashboard Admin (#FAF9F6, Header Putih, Navy #1E3A8A)
+     ========================================================================== -->
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIAKAD Mahasiswa — Dashboard Pengajuan KRS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        canvas: '#FAF9F6',
+                        ink: '#111827',
+                        navy: '#1E3A8A',
+                        emeraldDeep: '#047857',
+                        amberDeep: '#B45309',
+                        crimsonDeep: '#BE123C',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF9F6;
+            color: #111827;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-enter {
+            animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col">
+
+    <!-- AUTH GUARD OVERLAY -->
+    <div id="auth-guard-overlay"
+        class="fixed inset-0 z-50 bg-canvas flex items-center justify-center p-6">
+        <div class="bg-white border border-zinc-200 rounded-2xl px-6 py-5 shadow-sm text-center max-w-sm w-full">
+            <div class="w-10 h-10 mx-auto rounded-xl bg-navy text-white flex items-center justify-center font-display font-bold">
+                M
+            </div>
+            <div class="font-display font-bold text-sm text-ink mt-3">Memverifikasi Sesi Mahasiswa...</div>
+            <p class="text-xs text-zinc-500 mt-1">Memastikan akses khusus portal pengajuan KRS mahasiswa.</p>
+        </div>
+    </div>
+
+    <!-- TOP HEADER & CONTEXT BAR (Selaras 100% dengan Dashboard Admin) -->
+    <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3.5 gap-3">
+                <!-- Brand Identity -->
+                <div class="flex items-center gap-3.5">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-ink">SIAKAD Mahasiswa</h1>
+                            <span
+                                class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
+                                Portal KRS
+                            </span>
+                        </div>
+                        <p id="hdr-term-subtitle" class="text-xs text-zinc-500">
+                            Memuat periode akademik aktif...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Telemetry Pill & Student Session Controls -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
+                        <span class="w-2 h-2 rounded-full bg-emeraldDeep animate-pulse"></span>
+                        <span id="hdr-sks-pill" class="font-mono font-semibold tabular-nums">KRS: 0 / 24 SKS</span>
+                        <span class="text-emerald-300">|</span>
+                        <span id="hdr-status-pill" class="font-medium">Aktif</span>
+                    </div>
+                    <div
+                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-100 border border-zinc-200 text-xs text-zinc-700">
+                        <span class="font-semibold text-ink" id="hdr-student-name">Mahasiswa</span>
+                        <span class="hidden sm:inline font-mono text-zinc-500" id="hdr-student-nim"></span>
+                        <span class="text-zinc-300">|</span>
+                        <button onclick="logoutMahasiswa()"
+                            class="font-semibold text-crimsonDeep hover:underline transition-colors">
+                            Keluar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1 -mb-px overflow-x-auto" aria-label="Tabs">
+                <button onclick="switchTab('krs')" id="tab-btn-krs"
+                    class="tab-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 border-navy text-navy whitespace-nowrap transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                    Pengajuan KRS Semester Aktif
+                </button>
+                <button onclick="switchTab('transkrip')" id="tab-btn-transkrip"
+                    class="tab-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-zinc-600 hover:text-ink hover:border-zinc-300 whitespace-nowrap transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Transkrip &amp; KHS
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-enter">
+
+        <!-- 4 KPI SUMMARY CARDS -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Beban SKS KRS Aktif</span>
+                    <span id="kpi-max-sks-badge" class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">Maks 24 SKS</span>
+                </div>
+                <div class="mt-2.5 flex items-baseline gap-2">
+                    <span id="kpi-sks-aktif" class="text-2xl font-display font-bold text-ink tabular-nums">0</span>
+                    <span id="kpi-sks-max-label" class="text-xs font-mono text-zinc-500">/ 24 SKS</span>
+                </div>
+                <div class="w-full h-2 bg-zinc-100 rounded-full overflow-hidden mt-2">
+                    <div id="kpi-sks-bar" class="h-full bg-navy rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <p id="kpi-sks-rule-sub" class="mt-1.5 text-xs text-zinc-500">Batas SKS ditentukan dari IPK</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">SKS Lulus Kumulatif</span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-navy"></span>
+                </div>
+                <div class="mt-2.5 flex items-baseline gap-2">
+                    <span id="kpi-sks-lulus" class="text-2xl font-display font-bold text-navy tabular-nums">0</span>
+                    <span id="kpi-sks-target" class="text-xs font-mono text-zinc-500">/ 144 SKS</span>
+                </div>
+                <p id="kpi-prodi-sub" class="mt-1 text-xs text-zinc-500 truncate">Program Studi: —</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">IPK / IPS Terakhir</span>
+                    <span id="kpi-eval-badge" class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">—</span>
+                </div>
+                <div class="mt-2.5 flex items-baseline gap-2">
+                    <span id="kpi-ipk" class="text-2xl font-display font-bold text-ink tabular-nums">—</span>
+                    <span id="kpi-ips" class="text-xs font-mono text-zinc-500">IPS: —</span>
+                </div>
+                <p id="kpi-dosen-wali" class="mt-1 text-xs text-zinc-500 truncate">Dosen Wali: —</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Status Akademik</span>
+                    <span id="kpi-status-krs-badge" class="px-2 py-0.5 text-[11px] font-mono bg-emerald-50 text-emeraldDeep border border-emerald-200 rounded">KRS: —</span>
+                </div>
+                <div class="mt-2.5 flex items-baseline gap-2">
+                    <span id="kpi-status-mhs" class="text-2xl font-display font-bold text-emeraldDeep">—</span>
+                </div>
+                <p id="kpi-kurikulum" class="mt-1 text-xs text-zinc-500 truncate">Kurikulum: —</p>
+            </div>
+        </section>
+
+        <!-- GLOBAL FEEDBACK BANNER -->
+        <div id="krs-feedback" class="hidden rounded-xl border p-4 text-xs leading-relaxed"></div>
+
+        <!-- STATUS WARNING (Jika status mahasiswa bukan Aktif) -->
+        <div id="inactive-warning"
+            class="hidden rounded-xl border border-amber-200 bg-amber-50 text-amber-950 p-4 text-xs">
+            <div class="font-bold">Pengajuan KRS Tidak Tersedia</div>
+            <p id="inactive-warning-text" class="mt-1"></p>
+        </div>
+
+        <!-- =====================================================================
+             TAB 1: PENGAJUAN KRS SEMESTER AKTIF
+             ===================================================================== -->
+        <section id="view-krs" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT: KATALOG KELAS DIBUKA -->
+            <div class="lg:col-span-8 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-zinc-200 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h2 class="font-display font-bold text-base text-ink">
+                                Katalog Kelas Dibuka — Ajukan Mata Kuliah
+                            </h2>
+                            <p class="text-xs text-zinc-500 mt-0.5">
+                                Kuota kelas real-time &amp; validasi prasyarat kurikulum otomatis.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="class-count-badge"
+                                class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 font-mono text-[11px]">
+                                0 kelas
+                            </span>
+                            <button onclick="loadMahasiswaPortal()"
+                                class="px-2.5 py-1 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs font-medium text-zinc-600 transition-colors">
+                                Muat Ulang
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Controls -->
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <input id="search-mk" type="text" oninput="renderAvailableClasses()"
+                            placeholder="Cari Kode MK, Nama Mata Kuliah, atau Dosen..."
+                            class="sm:col-span-6 px-3.5 py-2 rounded-lg border border-zinc-200 text-xs outline-none focus:ring-2 focus:ring-navy/25 focus:border-navy">
+                        <select id="filter-semester" onchange="renderAvailableClasses()"
+                            class="sm:col-span-3 px-3 py-2 rounded-lg border border-zinc-200 text-xs bg-white outline-none focus:ring-2 focus:ring-navy/25">
+                            <option value="ALL">Semua Sem. Anjuran</option>
+                        </select>
+                        <select id="filter-kuota" onchange="renderAvailableClasses()"
+                            class="sm:col-span-3 px-3 py-2 rounded-lg border border-zinc-200 text-xs bg-white outline-none focus:ring-2 focus:ring-navy/25">
+                            <option value="ALL">Semua Status Kuota</option>
+                            <option value="Tersedia">Hanya Tersedia</option>
+                            <option value="Penuh">Penuh</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[600px] overflow-y-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-zinc-50 border-b border-zinc-200 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-zinc-500">
+                            <tr>
+                                <th class="py-3 px-4">Mata Kuliah</th>
+                                <th class="py-3 px-2.5 text-center">Kls</th>
+                                <th class="py-3 px-2.5 text-center">SKS</th>
+                                <th class="py-3 px-3">Kuota &amp; Prasyarat</th>
+                                <th class="py-3 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="available-classes-body" class="divide-y divide-zinc-100 text-xs">
+                            <tr>
+                                <td colspan="5" class="py-10 text-center text-zinc-400">Memuat daftar kelas...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- RIGHT: KARTU RENCANA STUDI AKTIF SAYA -->
+            <div class="lg:col-span-4 bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-zinc-200 bg-zinc-50/70">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-display font-bold text-base text-ink">KRS Aktif Saya</h2>
+                        <span id="active-krs-id"
+                            class="px-2 py-0.5 rounded bg-white border border-zinc-200 text-navy font-mono text-[11px] font-semibold">
+                            #—
+                        </span>
+                    </div>
+                    <p id="active-krs-meta" class="text-xs text-zinc-500 mt-1">
+                        Memuat rincian KRS semester berjalan...
+                    </p>
+                </div>
+
+                <div id="active-krs-list" class="divide-y divide-zinc-100 max-h-[450px] overflow-y-auto">
+                    <div class="p-6 text-center text-xs text-zinc-400">Memuat daftar mata kuliah KRS...</div>
+                </div>
+
+                <div class="p-4 bg-zinc-50 border-t border-zinc-200 space-y-3 text-xs">
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-zinc-600 font-medium">Total SKS Terambil</span>
+                            <span id="krs-total-sks-label" class="font-mono font-bold text-ink tabular-nums">0 / 24 SKS</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-zinc-600 font-medium">Sisa Kapasitas SKS</span>
+                            <span id="krs-sisa-sks-label" class="font-mono font-semibold text-navy tabular-nums">24 SKS</span>
+                        </div>
+                    </div>
+
+                    <!-- Ketentuan Batas SKS Berdasarkan IPK -->
+                    <div class="pt-3 border-t border-zinc-200 space-y-1.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            Ketentuan Batas SKS Berdasarkan IPK
+                        </div>
+                        <div id="ipk-sks-tiers" class="space-y-1 text-[11px]">
+                            <div data-tier="TIER1" class="flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600">
+                                <span>IPK &lt; 1,50</span><span class="font-mono font-semibold">Maks. 12 SKS</span>
+                            </div>
+                            <div data-tier="TIER2" class="flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600">
+                                <span>IPK 1,50 – 1,99</span><span class="font-mono font-semibold">13–15 SKS</span>
+                            </div>
+                            <div data-tier="TIER3" class="flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600">
+                                <span>IPK 2,00 – 2,49</span><span class="font-mono font-semibold">16–18 SKS</span>
+                            </div>
+                            <div data-tier="TIER4" class="flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600">
+                                <span>IPK 2,50 – 2,99</span><span class="font-mono font-semibold">19–21 SKS</span>
+                            </div>
+                            <div data-tier="TIER5" class="flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600">
+                                <span>IPK &ge; 3,00</span><span class="font-mono font-semibold">22–24 SKS</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             TAB 2: TRANSKRIP & KHS
+             ===================================================================== -->
+        <section id="view-transkrip" class="hidden space-y-4">
+            <div class="bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h2 class="font-display font-bold text-base text-ink">Transkrip Nilai &amp; KHS Pribadi</h2>
+                        <p class="text-xs text-zinc-500 mt-0.5">
+                            Riwayat nilai akhir, huruf mutu, kehadiran, dan status kelulusan per semester.
+                        </p>
+                    </div>
+                    <select id="filter-transkrip-sem" onchange="renderTranscript()"
+                        class="px-3 py-2 rounded-lg border border-zinc-200 text-xs bg-white outline-none focus:ring-2 focus:ring-navy/25">
+                        <option value="ALL">Semua Semester</option>
+                    </select>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-zinc-50 border-b border-zinc-200 text-[11px] uppercase tracking-wider text-zinc-500">
+                            <tr>
+                                <th class="py-3 px-4">Periode</th>
+                                <th class="py-3 px-3">Kode</th>
+                                <th class="py-3 px-3">Mata Kuliah</th>
+                                <th class="py-3 px-2.5 text-center">SKS</th>
+                                <th class="py-3 px-3">Pengambilan</th>
+                                <th class="py-3 px-3 text-right">Hadir</th>
+                                <th class="py-3 px-3 text-right">Nilai</th>
+                                <th class="py-3 px-2.5 text-center">Huruf</th>
+                                <th class="py-3 px-3 text-right">Mutu SKS</th>
+                                <th class="py-3 px-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transcript-body" class="divide-y divide-zinc-100">
+                            <tr>
+                                <td colspan="10" class="py-8 text-center text-zinc-400">Memuat transkrip...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-zinc-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+            <div>Portal Mahasiswa SIAKAD — Sistem Pengajuan Kartu Rencana Studi</div>
+            <div class="font-mono">SQL Server (T-SQL) &rarr; dbo.sp_AjukanDetailKRS</div>
+        </div>
+    </footer>
+
+    <script>
+        const API_BASE = (window.location.protocol === "http:" || window.location.protocol === "https:") && window.location.port === "8000"
+            ? window.location.origin
+            : "http://127.0.0.1:8000";
+        const STORAGE_TOKEN_KEY = "siakad_token";
+        const STORAGE_USER_KEY = "siakad_user";
+
+        let mhsToken = "";
+        let portalState = null;
+        let submittingKelasId = null;
+
+        function esc(v) {
+            return String(v ?? "—").replace(/[&<>"']/g, c => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[c]));
+        }
+
+        function extractToken() {
+            const hash = window.location.hash || "";
+            if (hash.startsWith("#token=")) {
+                const incoming = decodeURIComponent(hash.slice("#token=".length)).trim();
+                if (incoming) localStorage.setItem(STORAGE_TOKEN_KEY, incoming);
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+                }
+            }
+            mhsToken = localStorage.getItem(STORAGE_TOKEN_KEY) || "";
+            return mhsToken;
+        }
+
+        function authHeaders(extra = {}) {
+            const h = { ...extra };
+            if (mhsToken) h["Authorization"] = `Bearer ${mhsToken}`;
+            return h;
+        }
+
+        function redirectToLogin() {
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            localStorage.removeItem(STORAGE_USER_KEY);
+            if (window.location.protocol === "file:") {
+                window.location.href = "siakad_portal_fixed.html";
+            } else {
+                window.location.href = "/";
+            }
+        }
+
+        async function logoutMahasiswa() {
+            try {
+                await fetch(`${API_BASE}/api/auth/logout`, {
+                    method: "POST",
+                    headers: authHeaders()
+                });
+            } catch (_) { }
+            redirectToLogin();
+        }
+
+        async function verifyMahasiswaSession() {
+            const token = extractToken();
+            if (!token) {
+                redirectToLogin();
+                return false;
+            }
+            try {
+                const res = await fetch(`${API_BASE}/api/auth/me`, {
+                    headers: authHeaders()
+                });
+                if (!res.ok) {
+                    redirectToLogin();
+                    return false;
+                }
+                const data = await res.json();
+                const user = data && data.user;
+                if (!user || user.role !== "mahasiswa") {
+                    redirectToLogin();
+                    return false;
+                }
+                localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
+                document.getElementById("auth-guard-overlay").classList.add("hidden");
+                return true;
+            } catch (_) {
+                redirectToLogin();
+                return false;
+            }
+        }
+
+        function showFeedback(type, title, message) {
+            const box = document.getElementById("krs-feedback");
+            box.classList.remove(
+                "hidden",
+                "bg-emerald-50", "border-emerald-200", "text-emerald-950",
+                "bg-rose-50", "border-rose-200", "text-rose-950",
+                "bg-blue-50", "border-blue-200", "text-blue-950"
+            );
+            if (type === "success") {
+                box.classList.add("bg-emerald-50", "border-emerald-200", "text-emerald-950");
+            } else if (type === "error") {
+                box.classList.add("bg-rose-50", "border-rose-200", "text-rose-950");
+            } else {
+                box.classList.add("bg-blue-50", "border-blue-200", "text-blue-950");
+            }
+            box.innerHTML = `<div class="font-bold font-mono mb-0.5">${esc(title)}</div><div>${esc(message)}</div>`;
+        }
+
+        function switchTab(tab) {
+            ["krs", "transkrip"].forEach(name => {
+                document.getElementById(`view-${name}`).classList.toggle("hidden", name !== tab);
+                const btn = document.getElementById(`tab-btn-${name}`);
+                if (name === tab) {
+                    btn.classList.remove("border-transparent", "text-zinc-600", "font-medium");
+                    btn.classList.add("border-navy", "text-navy", "font-semibold");
+                } else {
+                    btn.classList.remove("border-navy", "text-navy", "font-semibold");
+                    btn.classList.add("border-transparent", "text-zinc-600", "font-medium");
+                }
+            });
+        }
+
+        async function loadMahasiswaPortal() {
+            try {
+                const res = await fetch(`${API_BASE}/api/portal/mahasiswa`, {
+                    headers: authHeaders()
+                });
+                if (res.status === 401 || res.status === 403) {
+                    redirectToLogin();
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.detail || `HTTP ${res.status}`);
+                }
+                portalState = data;
+                renderHeaderAndKPI();
+                populateFilters();
+                renderActiveKRS();
+                renderAvailableClasses();
+                renderTranscript();
+            } catch (err) {
+                showFeedback("error", "Gagal Memuat Portal Mahasiswa", err.message);
+            }
+        }
+
+        function renderHeaderAndKPI() {
+            const p = portalState.profile || {};
+            const term = portalState.activeTerm;
+            const krs = portalState.activeKrs;
+            const ev = portalState.latestEvaluation;
+
+            document.getElementById("hdr-student-name").textContent = p.nama || "—";
+            document.getElementById("hdr-student-nim").textContent = p.nim ? `(${p.nim})` : "";
+            document.getElementById("hdr-term-subtitle").textContent = term
+                ? `Periode Aktif: ${term.tahunAjaran} Semester ${term.semester} • ${p.programStudi || ""}`
+                : `Angkatan ${p.angkatan || "—"} • ${p.programStudi || ""}`;
+
+            const totalSKS = krs ? krs.totalSKS : 0;
+            const maxSKS = krs ? krs.maxSKS : 20;
+            const pct = Math.min(100, Math.round((totalSKS / maxSKS) * 100));
+
+            document.getElementById("hdr-sks-pill").textContent = `KRS: ${totalSKS} / ${maxSKS} SKS`;
+            document.getElementById("hdr-status-pill").textContent = p.status || "—";
+
+            document.getElementById("kpi-max-sks-badge").textContent = `Maks ${maxSKS} SKS`;
+            document.getElementById("kpi-sks-aktif").textContent = totalSKS;
+            document.getElementById("kpi-sks-max-label").textContent = `/ ${maxSKS} SKS`;
+            document.getElementById("kpi-sks-rule-sub").textContent = krs
+                ? (krs.ipkAcuan != null
+                    ? `IPK ${krs.ipkAcuan.toFixed(2)} → ${krs.rentangSKS}`
+                    : `${krs.rentangSKS}`)
+                : "Batas SKS berdasarkan IPK";
+            const bar = document.getElementById("kpi-sks-bar");
+            bar.style.width = `${pct}%`;
+            bar.classList.toggle("bg-crimsonDeep", totalSKS >= maxSKS);
+            bar.classList.toggle("bg-navy", totalSKS < maxSKS);
+
+            // Highlight tier aktif pada daftar ketentuan SKS
+            const activeTier = krs ? krs.tierKode : null;
+            document.querySelectorAll("#ipk-sks-tiers [data-tier]").forEach(el => {
+                const isActive = el.dataset.tier === activeTier;
+                el.className = isActive
+                    ? "flex justify-between px-2 py-1 rounded border border-blue-200 bg-blue-50 text-navy font-semibold"
+                    : "flex justify-between px-2 py-1 rounded border border-transparent text-zinc-600";
+            });
+
+            document.getElementById("kpi-sks-lulus").textContent = p.sksKumulatifLulus ?? 0;
+            document.getElementById("kpi-sks-target").textContent = `/ ${p.totalSKSLulus || 144} SKS`;
+            document.getElementById("kpi-prodi-sub").textContent = `${p.programStudi || "—"} • Angkatan ${p.angkatan || "—"}`;
+
+            document.getElementById("kpi-ipk").textContent = ev ? ev.ipk.toFixed(2) : "—";
+            document.getElementById("kpi-ips").textContent = ev ? `IPS: ${ev.ips.toFixed(2)}` : "IPS: —";
+            document.getElementById("kpi-eval-badge").textContent = ev ? ev.statusEvaluasi : "Belum Evaluasi";
+            document.getElementById("kpi-dosen-wali").textContent = `Dosen Wali: ${p.dosenWali || "—"}`;
+
+            document.getElementById("kpi-status-mhs").textContent = p.status || "—";
+            document.getElementById("kpi-status-krs-badge").textContent = krs ? `KRS: ${krs.statusKRS}` : "KRS: Belum Ada";
+            document.getElementById("kpi-kurikulum").textContent = `Kurikulum: ${p.namaKurikulum || "—"}`;
+
+            const warn = document.getElementById("inactive-warning");
+            const warnText = document.getElementById("inactive-warning-text");
+            if (p.status !== "Aktif") {
+                warn.classList.remove("hidden");
+                warnText.textContent = `Status akademik Anda saat ini adalah "${p.status}". Hanya mahasiswa dengan status "Aktif" yang dapat mengajukan mata kuliah ke KRS.`;
+            } else if (!krs) {
+                warn.classList.remove("hidden");
+                warnText.textContent = "Header KRS untuk semester aktif belum dibuat oleh bagian akademik.";
+            } else {
+                warn.classList.add("hidden");
+            }
+        }
+
+        function populateFilters() {
+            const semFilter = document.getElementById("filter-semester");
+            const prevSem = semFilter.value;
+            const sems = [...new Set((portalState.availableClasses || []).map(c => c.semesterAnjuran))].sort((a, b) => a - b);
+            semFilter.innerHTML = `<option value="ALL">Semua Sem. Anjuran</option>` +
+                sems.map(s => `<option value="${s}">Semester ${s}</option>`).join("");
+            if ([...semFilter.options].some(o => o.value === prevSem)) semFilter.value = prevSem;
+
+            const tFilter = document.getElementById("filter-transkrip-sem");
+            const prevTSem = tFilter.value;
+            const tSems = [...new Set((portalState.transcript || []).map(t => t.SemesterKe))].sort((a, b) => b - a);
+            tFilter.innerHTML = `<option value="ALL">Semua Semester</option>` +
+                tSems.map(s => `<option value="${s}">Semester ${s}</option>`).join("");
+            if ([...tFilter.options].some(o => o.value === prevTSem)) tFilter.value = prevTSem;
+        }
+
+        function renderActiveKRS() {
+            const krs = portalState.activeKrs;
+            const listEl = document.getElementById("active-krs-list");
+            if (!krs) {
+                document.getElementById("active-krs-id").textContent = "#—";
+                document.getElementById("active-krs-meta").textContent = "Belum ada KRS pada semester aktif.";
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-zinc-400">Belum ada mata kuliah pada KRS semester ini.</div>`;
+                document.getElementById("krs-total-sks-label").textContent = "0 / 24 SKS";
+                document.getElementById("krs-sisa-sks-label").textContent = "24 SKS";
+                return;
+            }
+
+            document.getElementById("active-krs-id").textContent = `IDKRS #${krs.idKRS}`;
+            document.getElementById("active-krs-meta").textContent =
+                `Semester ke-${krs.semesterKe} • Status: ${krs.statusKRS} • ${krs.items.length} Mata Kuliah`;
+            document.getElementById("krs-total-sks-label").textContent = `${krs.totalSKS} / ${krs.maxSKS} SKS`;
+            document.getElementById("krs-sisa-sks-label").textContent = `${krs.sisaSKS} SKS`;
+
+            if (!krs.items.length) {
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-zinc-400">KRS masih kosong. Pilih kelas di sebelah kiri untuk mengajukan MK.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = krs.items.map(it => `
+                <div class="p-3.5 hover:bg-zinc-50 transition-colors">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-mono text-[11px] font-bold text-navy">${esc(it.kodeMK)}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 font-mono text-[10px]">Kls ${esc(it.namaKelas)}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-navy font-medium text-[10px]">${esc(it.statusPengambilan)}</span>
+                            </div>
+                            <div class="font-semibold text-xs text-ink mt-1">${esc(it.namaMK)}</div>
+                            <div class="text-[11px] text-zinc-500 mt-0.5">${esc(it.dosenKoordinator)}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="inline-block font-mono font-bold text-xs text-ink">${it.sks} SKS</span>
+                            <div class="text-[10px] mt-0.5 ${it.penilaianCreated ? 'text-emeraldDeep' : 'text-zinc-400'}">
+                                ${it.penilaianCreated ? '✓ Penilaian Siap' : '—'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function renderAvailableClasses() {
+            const tbody = document.getElementById("available-classes-body");
+            const q = (document.getElementById("search-mk").value || "").toLowerCase().trim();
+            const sem = document.getElementById("filter-semester").value;
+            const kuota = document.getElementById("filter-kuota").value;
+
+            const p = portalState.profile || {};
+            const krs = portalState.activeKrs;
+            const canSubmitGlobal = p.status === "Aktif" && Boolean(krs);
+            const currentSKS = krs ? krs.totalSKS : 0;
+            const maxSKS = krs ? krs.maxSKS : 20;
+
+            const filtered = (portalState.availableClasses || []).filter(c => {
+                const matchText =
+                    c.kodeMK.toLowerCase().includes(q) ||
+                    c.namaMK.toLowerCase().includes(q) ||
+                    (c.dosenKoordinator || "").toLowerCase().includes(q);
+                const matchSem = sem === "ALL" || String(c.semesterAnjuran) === sem;
+                const matchKuota = kuota === "ALL" || c.statusKelas === kuota;
+                return matchText && matchSem && matchKuota;
+            });
+
+            document.getElementById("class-count-badge").textContent = `${filtered.length} kelas`;
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-zinc-400">Tidak ada kelas yang cocok dengan filter.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(c => {
+                const isFull = c.statusKelas === "Penuh" || c.sisaKuota <= 0;
+                const wouldExceedCap = (currentSKS + c.sks) > maxSKS;
+                const isBusy = submittingKelasId === c.idKelas;
+                const disabled = !canSubmitGlobal || c.sudahDiambilMK || isBusy;
+
+                const badges = [];
+                if (isFull) {
+                    badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-50 text-crimsonDeep border border-rose-200 font-mono text-[10px]">Kuota Penuh</span>`);
+                } else {
+                    badges.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emeraldDeep border border-emerald-200 font-mono text-[10px]">Sisa ${c.sisaKuota}/${c.kuotaMaksimal}</span>`);
+                }
+                if (c.kodeMKPrasyarat) {
+                    badges.push(
+                        c.prasyaratTerpenuhi
+                            ? `<span class="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 font-mono text-[10px]">Prasyarat ${esc(c.kodeMKPrasyarat)} ✓</span>`
+                            : `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amberDeep border border-amber-200 font-mono text-[10px]">Prasyarat ${esc(c.kodeMKPrasyarat)} ✗</span>`
+                    );
+                }
+                if (!c.sudahDiambilMK && wouldExceedCap) {
+                    badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-50 text-crimsonDeep font-mono text-[10px]">&gt;${maxSKS} SKS (Batas IPK)</span>`);
+                }
+
+                let actionBtn = "";
+                if (c.sudahDiambilMK) {
+                    actionBtn = `<span class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-blue-50 text-navy border border-blue-200 font-semibold text-[11px]">Sudah Diambil</span>`;
+                } else {
+                    const btnStyle = disabled
+                        ? "bg-zinc-100 text-zinc-400 cursor-not-allowed"
+                        : "bg-navy hover:bg-blue-900 text-white shadow-xs";
+                    actionBtn = `
+                        <button ${disabled ? "disabled" : ""} onclick="ajukanKelas(${c.idKelas})"
+                            class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${btnStyle}">
+                            ${isBusy ? "Memproses..." : "Ajukan MK"}
+                        </button>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-zinc-50 transition-colors">
+                        <td class="py-3 px-4">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-mono font-bold text-ink">${esc(c.kodeMK)}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 text-[10px]">Sem ${c.semesterAnjuran}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 text-[10px]">${esc(c.sifatMK)}</span>
+                                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-navy text-[10px]">${esc(c.estimasiPengambilan)}</span>
+                            </div>
+                            <div class="font-semibold text-ink mt-1">${esc(c.namaMK)}</div>
+                            <div class="text-[11px] text-zinc-500 mt-0.5">Koordinator: ${esc(c.dosenKoordinator)}</div>
+                        </td>
+                        <td class="py-3 px-2.5 text-center font-mono font-bold text-zinc-700">${esc(c.namaKelas)}</td>
+                        <td class="py-3 px-2.5 text-center font-mono font-bold text-ink tabular-nums">${c.sks}</td>
+                        <td class="py-3 px-3">
+                            <div class="flex flex-wrap gap-1">${badges.join("")}</div>
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${actionBtn}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function ajukanKelas(idKelas) {
+            submittingKelasId = idKelas;
+            renderAvailableClasses();
+            showFeedback("info", "Menjalankan dbo.sp_AjukanDetailKRS...", "Memvalidasi kuota kelas, prasyarat kurikulum, dan batas SKS berdasarkan IPK di SQL Server.");
+            try {
+                const res = await fetch(`${API_BASE}/api/portal/mahasiswa/ajukan-krs`, {
+                    method: "POST",
+                    headers: authHeaders({ "Content-Type": "application/json" }),
+                    body: JSON.stringify({ IDKelas: idKelas })
+                });
+                if (res.status === 401 || res.status === 403) {
+                    redirectToLogin();
+                    return;
+                }
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(body.detail || `HTTP ${res.status}`);
+                }
+                showFeedback("success", `Berhasil — ${body.storedProcedure}`, body.message);
+                await loadMahasiswaPortal();
+            } catch (err) {
+                showFeedback("error", "Pengajuan KRS Ditolak oleh SQL Server", err.message);
+            } finally {
+                submittingKelasId = null;
+                renderAvailableClasses();
+            }
+        }
+
+        function renderTranscript() {
+            const tbody = document.getElementById("transcript-body");
+            const sem = document.getElementById("filter-transkrip-sem").value;
+            const rows = (portalState.transcript || []).filter(t => sem === "ALL" || String(t.SemesterKe) === sem);
+
+            if (!rows.length) {
+                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-zinc-400">Belum ada data transkrip.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(t => {
+                const lulus = t.StatusKelulusan === "Lulus";
+                const badge = lulus
+                    ? "bg-emerald-50 text-emeraldDeep border-emerald-200"
+                    : "bg-rose-50 text-crimsonDeep border-rose-200";
+                return `
+                    <tr class="hover:bg-zinc-50">
+                        <td class="py-2.5 px-4 whitespace-nowrap font-mono text-[11px] text-zinc-600">${esc(t.TahunAjaran)} ${esc(t.Semester)} (S${esc(t.SemesterKe)})</td>
+                        <td class="py-2.5 px-3 font-mono font-bold text-ink">${esc(t.KodeMK)}</td>
+                        <td class="py-2.5 px-3 font-medium text-zinc-800">${esc(t.NamaMK)}</td>
+                        <td class="py-2.5 px-2.5 text-center font-mono">${esc(t.SKS)}</td>
+                        <td class="py-2.5 px-3 text-zinc-600">${esc(t.StatusPengambilan)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono tabular-nums">${t.PersentaseKehadiran == null ? "—" : Number(t.PersentaseKehadiran).toFixed(1) + "%"}</td>
+                        <td class="py-2.5 px-3 text-right font-mono tabular-nums">${t.NilaiAkhir == null ? "—" : Number(t.NilaiAkhir).toFixed(1)}</td>
+                        <td class="py-2.5 px-2.5 text-center font-mono font-bold text-navy">${esc(t.NilaiHuruf)}</td>
+                        <td class="py-2.5 px-3 text-right font-mono tabular-nums">${t.MutuSKS == null ? "—" : Number(t.MutuSKS).toFixed(2)}</td>
+                        <td class="py-2.5 px-4">
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badge}">
+                                ${esc(t.StatusKelulusan)}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        window.addEventListener("DOMContentLoaded", async () => {
+            const ok = await verifyMahasiswaSession();
+            if (ok) {
+                await loadMahasiswaPortal();
+            }
+        });
+    </script>
+</body>
+
+</html>
