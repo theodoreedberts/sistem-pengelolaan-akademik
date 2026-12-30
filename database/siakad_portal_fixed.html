@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
         rel="stylesheet">
     <script>
         tailwind.config = {
@@ -18,11 +18,14 @@
                     fontFamily: {
                         sans: ['Inter', 'system-ui', 'sans-serif'],
                         display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
                         navy: '#1E3A8A',
                         navyDeep: '#172554',
                         royal: '#2563EB',
+                        emeraldDeep: '#047857',
+                        amberDeep: '#B45309',
                         ice: '#F4F7FB',
                     }
                 }
@@ -37,11 +40,37 @@
         }
 
         .blue-stage {
-            background: linear-gradient(160deg, #1E3A8A 0%, #172554 100%);
+            background: linear-gradient(155deg, #1E3A8A 0%, #172554 68%, #0F1D45 100%);
+        }
+
+        .stage-grid {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .canvas-dots {
+            background-color: #F4F7FB;
+            background-image: radial-gradient(#CBD5E1 0.85px, transparent 0.85px);
+            background-size: 22px 22px;
         }
 
         .login-card {
-            box-shadow: 0 12px 36px -8px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+            box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.10), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-enter {
+            animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
     </style>
 </head>
@@ -53,7 +82,8 @@
         <!-- LEFT PANEL: Institutional Blue Architectural Stage -->
         <aside class="hidden lg:flex lg:col-span-5 xl:col-span-6 blue-stage relative overflow-hidden text-white p-12 xl:p-16 flex-col justify-between">
 
-            <!-- Clean Architectural Line Motifs (Subtle, Non-Slop Geometry) -->
+            <!-- Subtle Architectural Dot Grid & Geometric Arcs -->
+            <div class="absolute inset-0 stage-grid opacity-45 pointer-events-none"></div>
             <svg class="absolute -right-24 -bottom-24 w-[460px] h-[460px] text-white/[0.06] pointer-events-none" viewBox="0 0 400 400" fill="none">
                 <circle cx="200" cy="200" r="195" stroke="currentColor" stroke-width="1.5" />
                 <circle cx="200" cy="200" r="145" stroke="currentColor" stroke-width="1.5" />
@@ -61,27 +91,34 @@
                 <line x1="0" y1="200" x2="400" y2="200" stroke="currentColor" stroke-width="1" />
                 <line x1="200" y1="0" x2="200" y2="400" stroke="currentColor" stroke-width="1" />
             </svg>
-            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 via-sky-300 to-transparent opacity-60"></div>
+            <div id="stage-top-accent" class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-300 via-blue-400 to-transparent opacity-80 transition-all duration-300"></div>
 
-            <!-- Brand Header -->
-            <div class="relative z-10 flex items-center gap-3.5">
-                <div class="w-10 h-10 rounded-xl bg-white text-navy flex items-center justify-center shadow-sm shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                    </svg>
+            <!-- Brand Header + Subtle Status Pill -->
+            <div class="relative z-10 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-white text-navy flex items-center justify-center shadow-sm shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="font-display font-bold text-lg tracking-tight leading-none">SIAKAD</div>
+                        <div class="text-[11px] uppercase tracking-[0.16em] text-blue-200/75 mt-1">Portal Akademik</div>
+                    </div>
                 </div>
-                <div>
-                    <div class="font-display font-bold text-lg tracking-tight leading-none">SIAKAD</div>
-                    <div class="text-[11px] uppercase tracking-[0.16em] text-blue-200/75 mt-1">Portal Akademik</div>
+
+                <div id="system-status-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-medium text-blue-100/90 backdrop-blur-sm">
+                    <span id="system-status-dot" class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
+                    <span id="system-status-text">Portal Terpadu</span>
                 </div>
             </div>
 
-            <!-- Headline + Structured Role Strips -->
-            <div class="relative z-10 max-w-md space-y-9 my-auto py-8">
+            <!-- Headline + Interactive Role Cards -->
+            <div class="relative z-10 max-w-md space-y-8 my-auto py-8">
                 <div>
-                    <div class="w-10 h-1 rounded-full bg-sky-300 mb-5"></div>
+                    <div id="headline-bar" class="w-10 h-1 rounded-full bg-sky-300 mb-5 transition-colors duration-300"></div>
                     <h1 class="font-display font-extrabold text-3xl xl:text-4xl leading-[1.18] tracking-tight">
                         Sistem Informasi<br>Akademik Terpadu
                     </h1>
@@ -90,86 +127,118 @@
                     </p>
                 </div>
 
-                <!-- Simple Structured Role Strips -->
-                <div class="space-y-2.5">
-                    <div class="flex items-baseline gap-4 pl-4 pr-4 py-3 rounded-r-xl border-l-2 border-sky-300 bg-white/[0.06]">
-                        <span class="text-xs font-bold text-sky-300 tabular-nums">01</span>
-                        <div>
-                            <div class="text-sm font-semibold text-white">Administrator</div>
-                            <div class="text-xs text-blue-100/75 mt-0.5">Monitoring akademik dan prediksi kelulusan</div>
+                <!-- Interactive Role Strips (Synced with Login Form) -->
+                <div class="space-y-2.5" role="group" aria-label="Ringkasan peran pengguna">
+                    <button type="button" data-stage-role="mahasiswa" onclick="selectRoleHint('mahasiswa')"
+                        class="stage-role-card w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-200 bg-white/[0.12] border-sky-300/60 shadow-sm">
+                        <div class="flex items-start gap-3.5">
+                            <span class="mt-0.5 text-[11px] font-mono font-semibold text-sky-300 tabular-nums">01</span>
+                            <div>
+                                <div class="text-sm font-semibold text-white">Mahasiswa</div>
+                                <div class="text-xs text-blue-100/75 mt-0.5">Pengajuan KRS sesuai batas IPK dan transkrip nilai</div>
+                            </div>
                         </div>
-                    </div>
+                        <span class="stage-indicator w-2 h-2 rounded-full bg-sky-300 shrink-0 transition-opacity"></span>
+                    </button>
 
-                    <div class="flex items-baseline gap-4 pl-4 pr-4 py-3 rounded-r-xl border-l-2 border-blue-300/70 bg-white/[0.06]">
-                        <span class="text-xs font-bold text-blue-200 tabular-nums">02</span>
-                        <div>
-                            <div class="text-sm font-semibold text-white">Dosen Pengampu</div>
-                            <div class="text-xs text-blue-100/75 mt-0.5">Input nilai komponen dan hitung nilai akhir kelas</div>
+                    <button type="button" data-stage-role="dosen" onclick="selectRoleHint('dosen')"
+                        class="stage-role-card w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-200 bg-white/[0.05] border-white/10 hover:bg-white/[0.09]">
+                        <div class="flex items-start gap-3.5">
+                            <span class="mt-0.5 text-[11px] font-mono font-semibold text-blue-200/80 tabular-nums">02</span>
+                            <div>
+                                <div class="text-sm font-semibold text-white">Dosen Pengampu</div>
+                                <div class="text-xs text-blue-100/75 mt-0.5">Input nilai komponen dan hitung nilai akhir kelas</div>
+                            </div>
                         </div>
-                    </div>
+                        <span class="stage-indicator w-2 h-2 rounded-full bg-emerald-300 shrink-0 opacity-0 transition-opacity"></span>
+                    </button>
 
-                    <div class="flex items-baseline gap-4 pl-4 pr-4 py-3 rounded-r-xl border-l-2 border-blue-300/45 bg-white/[0.06]">
-                        <span class="text-xs font-bold text-blue-200/80 tabular-nums">03</span>
-                        <div>
-                            <div class="text-sm font-semibold text-white">Mahasiswa</div>
-                            <div class="text-xs text-blue-100/75 mt-0.5">Pengajuan KRS sesuai batas IPK dan transkrip nilai</div>
+                    <button type="button" data-stage-role="admin" onclick="selectRoleHint('admin')"
+                        class="stage-role-card w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-200 bg-white/[0.05] border-white/10 hover:bg-white/[0.09]">
+                        <div class="flex items-start gap-3.5">
+                            <span class="mt-0.5 text-[11px] font-mono font-semibold text-blue-200/80 tabular-nums">03</span>
+                            <div>
+                                <div class="text-sm font-semibold text-white">Administrator</div>
+                                <div class="text-xs text-blue-100/75 mt-0.5">Monitoring akademik dan prediksi kelulusan</div>
+                            </div>
                         </div>
-                    </div>
+                        <span class="stage-indicator w-2 h-2 rounded-full bg-amber-300 shrink-0 opacity-0 transition-opacity"></span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Quiet Copyright -->
-            <div class="relative z-10 text-xs text-blue-200/55">
-                &copy; SIAKAD · Sistem Informasi Akademik
+            <!-- Quiet Footer with Compact Feature Tags -->
+            <div class="relative z-10 flex items-center justify-between gap-4 pt-4 border-t border-white/10 text-xs text-blue-200/65">
+                <span>&copy; SIAKAD · Sistem Informasi Akademik</span>
+                <span class="font-mono text-[11px] text-blue-200/70">KRS · Nilai · Analitik</span>
             </div>
         </aside>
 
-        <!-- RIGHT PANEL: Soft Ice Canvas with Framed White Card -->
-        <main class="lg:col-span-7 xl:col-span-6 flex items-center justify-center p-6 sm:p-10 bg-ice">
-            <div class="w-full max-w-[420px]">
+        <!-- RIGHT PANEL: Soft Dotted Canvas with Framed White Card -->
+        <main class="lg:col-span-7 xl:col-span-6 flex items-center justify-center p-6 sm:p-10 canvas-dots">
+            <div class="w-full max-w-[430px] animate-enter">
 
                 <!-- Mobile Brand -->
-                <div class="flex lg:hidden items-center gap-3 mb-7">
-                    <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shadow-sm">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="font-display font-bold text-lg text-slate-900 leading-none">SIAKAD</div>
-                        <div class="text-[11px] uppercase tracking-[0.14em] text-slate-500 mt-1">Portal Akademik</div>
+                <div class="flex lg:hidden items-center justify-between mb-7">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center shadow-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="font-display font-bold text-lg text-slate-900 leading-none">SIAKAD</div>
+                            <div class="text-[11px] uppercase tracking-[0.14em] text-slate-500 mt-1">Portal Akademik</div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Elevated White Card with Crisp Blue Top Accent -->
-                <div class="login-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
-                    <div class="h-1.5 bg-gradient-to-r from-navy via-royal to-sky-400"></div>
+                <!-- Elevated White Card with Dynamic Top Accent -->
+                <div class="login-card bg-white rounded-2xl border border-slate-200/85 overflow-hidden">
+                    <div id="card-top-accent" class="h-1.5 bg-gradient-to-r from-navy via-royal to-sky-400 transition-all duration-300"></div>
 
                     <div class="p-7 sm:p-9">
-                        <div>
-                            <h2 class="font-display font-bold text-2xl text-slate-900 tracking-tight">
-                                Selamat Datang
-                            </h2>
-                            <p class="text-sm text-slate-500 mt-1">
-                                Masuk dengan akun akademik Anda untuk melanjutkan.
-                            </p>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h2 class="font-display font-bold text-2xl text-slate-900 tracking-tight">
+                                    Selamat Datang
+                                </h2>
+                                <p class="text-sm text-slate-500 mt-1">
+                                    Masuk dengan akun akademik Anda untuk melanjutkan.
+                                </p>
+                            </div>
+                            <span id="active-role-badge"
+                                class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-navy border border-blue-200/80 transition-colors">
+                                <span id="active-role-dot" class="w-1.5 h-1.5 rounded-full bg-royal"></span>
+                                <span id="active-role-badge-text">Mahasiswa</span>
+                            </span>
                         </div>
 
                         <!-- Interactive Role Helper Tabs -->
-                        <div class="mt-6 p-1 rounded-xl bg-slate-100 grid grid-cols-3 gap-1" role="tablist" aria-label="Pilih jenis akun">
+                        <div class="mt-6 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60 grid grid-cols-3 gap-1" role="tablist" aria-label="Pilih jenis akun">
                             <button type="button" data-role-tab="mahasiswa" onclick="selectRoleHint('mahasiswa')"
-                                class="role-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-navy shadow-xs">
-                                Mahasiswa
+                                class="role-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-navy shadow-sm">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422A12.083 12.083 0 0118.825 17 11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-3.055 12.078 12.078 0 01.665-6.422L12 14z" />
+                                </svg>
+                                <span>Mahasiswa</span>
                             </button>
                             <button type="button" data-role-tab="dosen" onclick="selectRoleHint('dosen')"
-                                class="role-tab py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
-                                Dosen
+                                class="role-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                </svg>
+                                <span>Dosen</span>
                             </button>
                             <button type="button" data-role-tab="admin" onclick="selectRoleHint('admin')"
-                                class="role-tab py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
-                                Admin
+                                class="role-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                                </svg>
+                                <span>Admin</span>
                             </button>
                         </div>
 
@@ -178,45 +247,73 @@
                                 <label id="username-label" class="block text-xs font-semibold text-slate-700 mb-1.5" for="username">
                                     NIM Mahasiswa
                                 </label>
-                                <input id="username" autocomplete="username" required
-                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15 transition-all"
-                                    placeholder="Contoh: 2272009">
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                        </svg>
+                                    </span>
+                                    <input id="username" autocomplete="username" required
+                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15 transition-all"
+                                        placeholder="Masukkan NIM Anda">
+                                </div>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5" for="password">
-                                    Password
-                                </label>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-xs font-semibold text-slate-700" for="password">
+                                        Password
+                                    </label>
+                                    <span id="caps-warning" class="hidden text-[11px] font-medium text-amberDeep">
+                                        Caps Lock aktif
+                                    </span>
+                                </div>
                                 <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                        </svg>
+                                    </span>
                                     <input id="password" type="password" autocomplete="current-password" required
-                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-3.5 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15 transition-all"
+                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-navy focus:ring-2 focus:ring-navy/15 transition-all"
                                         placeholder="Masukkan password">
                                     <button type="button" id="toggle-password" onclick="togglePasswordVisibility()"
                                         aria-label="Tampilkan atau sembunyikan password"
                                         class="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-navy transition-colors">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <svg id="eye-open-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                        <svg id="eye-closed-icon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
                                         </svg>
                                     </button>
                                 </div>
                             </div>
 
                             <div id="login-error"
-                                class="hidden rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 font-medium">
+                                class="hidden rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 font-medium flex items-start gap-2">
+                                <svg class="w-4 h-4 shrink-0 mt-0.5 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span id="login-error-text"></span>
                             </div>
 
                             <button id="login-submit" type="submit"
-                                class="w-full mt-2 rounded-xl bg-navy hover:bg-navyDeep text-white py-3 px-4 text-sm font-semibold shadow-sm shadow-blue-900/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
-                                <span id="login-btn-text">Masuk</span>
+                                class="w-full mt-2 rounded-xl bg-navy hover:bg-navyDeep text-white py-3 px-4 text-sm font-semibold shadow-sm shadow-blue-900/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                                <svg id="login-spinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                </svg>
+                                <span id="login-btn-text">Masuk ke Portal</span>
                             </button>
                         </form>
                     </div>
 
                     <!-- Subtle Card Footer Bar -->
-                    <div class="px-7 sm:px-9 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <div class="px-7 sm:px-9 py-3.5 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
                         <span id="role-hint-note">Gunakan NIM sebagai username mahasiswa</span>
-                        <span class="font-semibold text-navy">SIAKAD</span>
+                        <span class="font-mono font-semibold text-navy shrink-0">SIAKAD</span>
                     </div>
                 </div>
             </div>
@@ -234,19 +331,43 @@
 
         const ROLE_HINTS = {
             mahasiswa: {
+                badge: 'Mahasiswa',
                 label: 'NIM Mahasiswa',
                 placeholder: 'Masukkan NIM Anda',
                 note: 'Gunakan NIM sebagai username mahasiswa',
+                cardAccent: 'from-navy via-royal to-sky-400',
+                stageAccent: 'from-sky-300 via-blue-400 to-transparent',
+                headlineBar: 'bg-sky-300',
+                badgeClass: 'bg-blue-50 text-navy border-blue-200/80',
+                dotClass: 'bg-royal',
+                tabActiveText: 'text-navy',
+                stageBorder: 'border-sky-300/60',
             },
             dosen: {
+                badge: 'Dosen',
                 label: 'NIDN Dosen',
                 placeholder: 'Masukkan NIDN Anda',
                 note: 'Gunakan NIDN sebagai username dosen',
+                cardAccent: 'from-navy via-emeraldDeep to-emerald-400',
+                stageAccent: 'from-emerald-300 via-teal-400 to-transparent',
+                headlineBar: 'bg-emerald-300',
+                badgeClass: 'bg-emerald-50 text-emeraldDeep border-emerald-200/80',
+                dotClass: 'bg-emeraldDeep',
+                tabActiveText: 'text-emeraldDeep',
+                stageBorder: 'border-emerald-300/60',
             },
             admin: {
+                badge: 'Admin',
                 label: 'Username Administrator',
                 placeholder: 'Masukkan username admin',
                 note: 'Khusus pengelola sistem akademik',
+                cardAccent: 'from-navy via-amberDeep to-amber-400',
+                stageAccent: 'from-amber-300 via-orange-300 to-transparent',
+                headlineBar: 'bg-amber-300',
+                badgeClass: 'bg-amber-50 text-amberDeep border-amber-200/80',
+                dotClass: 'bg-amberDeep',
+                tabActiveText: 'text-amberDeep',
+                stageBorder: 'border-amber-300/60',
             },
         };
 
@@ -256,11 +377,34 @@
             $('username').placeholder = cfg.placeholder;
             $('role-hint-note').textContent = cfg.note;
 
+            // Update card top accent & role badge
+            $('card-top-accent').className = `h-1.5 bg-gradient-to-r ${cfg.cardAccent} transition-all duration-300`;
+            $('stage-top-accent').className = `absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${cfg.stageAccent} opacity-80 transition-all duration-300`;
+            $('headline-bar').className = `w-10 h-1 rounded-full ${cfg.headlineBar} mb-5 transition-colors duration-300`;
+            $('active-role-badge').className = `shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${cfg.badgeClass}`;
+            $('active-role-dot').className = `w-1.5 h-1.5 rounded-full ${cfg.dotClass}`;
+            $('active-role-badge-text').textContent = cfg.badge;
+
+            // Update right-panel role tabs
             document.querySelectorAll('.role-tab').forEach(btn => {
                 const active = btn.dataset.roleTab === role;
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
                 btn.className = active
-                    ? 'role-tab py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-navy shadow-xs'
-                    : 'role-tab py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+                    ? `role-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white ${cfg.tabActiveText} shadow-sm`
+                    : 'role-tab flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+            });
+
+            // Sync left-panel role cards
+            document.querySelectorAll('.stage-role-card').forEach(card => {
+                const active = card.dataset.stageRole === role;
+                const dot = card.querySelector('.stage-indicator');
+                card.className = active
+                    ? `stage-role-card w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-200 bg-white/[0.12] ${cfg.stageBorder} shadow-sm`
+                    : 'stage-role-card w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl border transition-all duration-200 bg-white/[0.05] border-white/10 hover:bg-white/[0.09]';
+                if (dot) {
+                    dot.classList.toggle('opacity-0', !active);
+                    dot.classList.toggle('opacity-100', active);
+                }
             });
         }
 
@@ -287,7 +431,29 @@
 
         function togglePasswordVisibility() {
             const input = $('password');
-            input.type = input.type === 'password' ? 'text' : 'password';
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            $('eye-open-icon').classList.toggle('hidden', isHidden);
+            $('eye-closed-icon').classList.toggle('hidden', !isHidden);
+        }
+
+        function updateCapsLockState(e) {
+            if (typeof e.getModifierState === 'function') {
+                const capsOn = e.getModifierState('CapsLock');
+                $('caps-warning').classList.toggle('hidden', !capsOn);
+            }
+        }
+
+        async function checkSystemHealth() {
+            try {
+                const res = await fetch(API + '/api/health', { method: 'GET' });
+                if (res.ok) {
+                    $('system-status-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                    $('system-status-text').textContent = 'Sistem Aktif';
+                }
+            } catch (_) {
+                // Keep neutral default label quietly
+            }
         }
 
         async function api(path, options = {}) {
@@ -300,10 +466,14 @@
             return body;
         }
 
+        $('password').addEventListener('keydown', updateCapsLockState);
+        $('password').addEventListener('keyup', updateCapsLockState);
+
         $('login-form').addEventListener('submit', async e => {
             e.preventDefault();
             $('login-error').classList.add('hidden');
             $('login-submit').disabled = true;
+            $('login-spinner').classList.remove('hidden');
             $('login-btn-text').textContent = 'Memproses...';
 
             try {
@@ -320,11 +490,12 @@
                 localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(r.user));
                 tunnelToRoleDashboard(r.user.role, r.access_token);
             } catch (err) {
-                $('login-error').textContent = err.message || 'Gagal melakukan login.';
+                $('login-error-text').textContent = err.message || 'Gagal melakukan login.';
                 $('login-error').classList.remove('hidden');
             } finally {
                 $('login-submit').disabled = false;
-                $('login-btn-text').textContent = 'Masuk';
+                $('login-spinner').classList.add('hidden');
+                $('login-btn-text').textContent = 'Masuk ke Portal';
             }
         });
 
@@ -344,6 +515,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             selectRoleHint('mahasiswa');
+            checkSystemHealth();
             restoreSession();
         });
     </script>
