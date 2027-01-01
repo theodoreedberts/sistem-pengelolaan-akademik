@@ -40,32 +40,106 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'system-ui', 'sans-serif'],
+                        display: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
                     },
                     colors: {
-                        canvas: '#FAF9F6',
-                        ink: '#111827',
-                        navy: '#1E3A8A',
-                        emeraldDeep: '#047857',
-                        amberDeep: '#B45309',
-                        crimsonDeep: '#BE123C',
+                        canvas: '#F5F6F8',
+                        surface: '#FFFFFF',
+                        ink: '#172033',
+                        navy: '#172B4D',
+                        primaryBlue: '#2563EB',
+                        secondaryBlue: '#315B96',
+                        emeraldDeep: '#16845B',
+                        amberDeep: '#D69B32',
+                        crimsonDeep: '#D64545',
+                        zinc: {
+                            50: '#F8F9FB',
+                            100: '#F2F4F7',
+                            200: '#E5E7EB',
+                            300: '#D0D5DD',
+                            400: '#98A2B3',
+                            500: '#667085',
+                            600: '#475467',
+                            700: '#344054',
+                            800: '#1D2939',
+                            900: '#172B4D',
+                        }
+                    },
+                    boxShadow: {
+                        xs: '0 1px 2px rgba(23, 32, 51, 0.04), 0 1px 3px rgba(23, 32, 51, 0.02)',
+                        sm: '0 1px 3px rgba(23, 32, 51, 0.06), 0 1px 2px rgba(23, 32, 51, 0.04)',
                     }
                 }
             }
         }
     </script>
     <style>
+        :root {
+            --siakad-navy: #172B4D;
+            --siakad-blue: #2563EB;
+            --siakad-blue-secondary: #315B96;
+            --siakad-bg: #F5F6F8;
+            --siakad-surface: #FFFFFF;
+            --siakad-text: #172033;
+            --siakad-text-secondary: #667085;
+            --siakad-text-muted: #98A2B3;
+            --siakad-border: #E5E7EB;
+            --siakad-success: #16845B;
+            --siakad-warning: #D69B32;
+            --siakad-danger: #D64545;
+        }
+
         body {
-            background-color: #FAF9F6;
-            color: #111827;
+            background-color: var(--siakad-bg);
+            color: var(--siakad-text);
             font-feature-settings: "cv02", "cv03", "cv04", "cv11";
             -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
         .tabular-nums {
             font-variant-numeric: tabular-nums;
+        }
+
+        /* Unified subtle control styling */
+        input[type="text"],
+        input[type="number"],
+        select {
+            border-color: var(--siakad-border);
+            color: var(--siakad-text);
+            transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+        }
+
+        input[type="text"]:hover,
+        input[type="number"]:hover,
+        select:hover {
+            border-color: #CBD5E1;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            border-color: var(--siakad-blue) !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+        }
+
+        button {
+            transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+        }
+
+        table thead th {
+            background-color: #F8F9FB;
+            color: var(--siakad-text-secondary);
+            font-weight: 600;
+            letter-spacing: 0.04em;
+        }
+
+        /* Consistent icon stroke */
+        header svg,
+        nav svg {
+            stroke-width: 1.85;
         }
 
         /* Custom Range Slider Styling */
@@ -74,7 +148,7 @@
             appearance: none;
             width: 100%;
             height: 6px;
-            background: #E4E4E7;
+            background: #E5E7EB;
             border-radius: 999px;
             outline: none;
         }
@@ -85,43 +159,26 @@
             width: 18px;
             height: 18px;
             border-radius: 50%;
-            background: #1E3A8A;
+            background: #172B4D;
             cursor: pointer;
             border: 2px solid #FFFFFF;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+            box-shadow: 0 1px 3px rgba(23, 32, 51, 0.25);
             transition: transform 0.15s ease, background-color 0.15s ease;
         }
 
         input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.12);
-            background: #172554;
+            transform: scale(1.08);
+            background: #2563EB;
         }
 
         input[type="range"]::-moz-range-thumb {
             width: 18px;
             height: 18px;
             border-radius: 50%;
-            background: #1E3A8A;
+            background: #172B4D;
             cursor: pointer;
             border: 2px solid #FFFFFF;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-        }
-
-        /* Subtle entrance animation */
-        @keyframes fadeSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(8px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .animate-enter {
-            animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            box-shadow: 0 1px 3px rgba(23, 32, 51, 0.25);
         }
 
         /* Print optimization */
@@ -136,7 +193,7 @@
 
             #print-report-area {
                 box-shadow: none !important;
-                border: 1px solid #D4D4D8 !important;
+                border: 1px solid #E5E7EB !important;
                 width: 100% !important;
                 max-width: 100% !important;
             }
@@ -176,12 +233,10 @@
                                 Predictor</h1>
                             <span
                                 class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
-                                v2.4 Prototype
+                                Portal Admin
                             </span>
                         </div>
-                        <p class="text-xs text-zinc-500">Integrasi <span
-                                class="font-mono text-zinc-700">SistemAkademik</span> (19 Tabel, 4 View) &amp;
-                            Scikit-Learn Random Forest</p>
+                        <p class="text-xs text-zinc-500">Sistem Peringatan Dini &amp; Prediksi Kelulusan Mahasiswa Berbasis Machine Learning</p>
                     </div>
                 </div>
 
@@ -189,7 +244,7 @@
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div
                         class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
-                        <span class="w-2 h-2 rounded-full bg-emeraldDeep animate-pulse"></span>
+                        <span class="w-2 h-2 rounded-full bg-emeraldDeep"></span>
                         <span id="hdr-rf-trees" class="font-medium">Random Forest (n=200)</span>
                         <span class="text-emerald-300">|</span>
                         <span id="hdr-rf-acc" class="font-mono font-semibold tabular-nums">Acc: --%</span>
@@ -269,14 +324,13 @@
                         <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Total Sampel
                             Dataset</span>
                         <span
-                            class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">vw_DatasetML_PrediksiKelulusan</span>
+                            class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded whitespace-nowrap shrink-0">Dataset Aktif</span>
                     </div>
                     <div class="mt-2.5 flex items-baseline gap-2">
                         <span id="kpi-total" class="text-2xl font-display font-bold text-ink tabular-nums">0</span>
                         <span id="kpi-total-sub" class="text-xs text-zinc-500">Mahasiswa dari Database</span>
                     </div>
-                    <p class="mt-1 text-xs text-zinc-500">Sumber: SQL Server (<span
-                            class="font-mono">SistemAkademik</span>)</p>
+                    <p class="mt-1 text-xs text-zinc-500">Terintegrasi dengan data akademik aktif</p>
                 </div>
 
                 <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
@@ -888,7 +942,7 @@
                             <label class="block text-xs font-medium text-zinc-700 mb-1">@IDKelas</label>
                             <select id="sp1-idkelas" class="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-navy"></select>
                         </div>
-                        <button onclick="execSP1()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-blue-900 text-white text-xs font-semibold transition-colors">
+                        <button onclick="execSP1()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-secondaryBlue text-white text-xs font-semibold transition-colors">
                             Jalankan sp_AjukanDetailKRS
                         </button>
                     </div>
@@ -996,7 +1050,7 @@
                             </select>
                         </div>
                     </div>
-                    <button onclick="execSP5()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-blue-900 text-white text-xs font-semibold transition-colors">
+                    <button onclick="execSP5()" class="w-full py-2.5 px-4 rounded-lg bg-navy hover:bg-secondaryBlue text-white text-xs font-semibold transition-colors">
                         Jalankan sp_EkstrakDatasetML_BySemester
                     </button>
                 </div>
@@ -1048,8 +1102,8 @@
     <footer class="bg-white border-t border-zinc-200 py-4 mt-8 no-print">
         <div
             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
-            <div>Prototipe Sistem Informasi Akademik &amp; Prediksi Kelulusan — Basis Data &amp; Machine Learning</div>
-            <div class="font-mono">SQL Server (T-SQL) &rarr; Random Forest (Scikit-Learn)</div>
+            <div>SIAKAD Predictor — Sistem Peringatan Dini &amp; Prediksi Kelulusan</div>
+            <div class="font-mono">SIAKAD · Portal Administrator</div>
         </div>
     </footer>
 
@@ -1434,7 +1488,7 @@
                 ${!isSimulator ? `
                 <div class="pt-2 no-print">
                     <button onclick="loadStudentIntoSimulator('${s.nim}')"
-                        class="w-full py-2.5 px-4 rounded-xl bg-navy hover:bg-blue-900 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs">
+                        class="w-full py-2.5 px-4 rounded-xl bg-navy hover:bg-secondaryBlue text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
                         </svg>
@@ -1697,8 +1751,8 @@
             const y20 = yScale(2.0);
             svgContent += `
                 <line x1="${x75}" y1="${padT}" x2="${x75}" y2="${padT + h}" stroke="#71717A" stroke-width="1" stroke-dasharray="3,3"/>
-                <line x1="${padL}" y1="${y20}" x2="${padL + w}" y2="${y20}" stroke="#BE123C" stroke-width="1" stroke-dasharray="3,3"/>
-                <text x="${padL + w - 2}" y="${y20 - 4}" text-anchor="end" font-size="8" font-family="JetBrains Mono" fill="#BE123C">Batas DO (2.00)</text>
+                <line x1="${padL}" y1="${y20}" x2="${padL + w}" y2="${y20}" stroke="#D64545" stroke-width="1" stroke-dasharray="3,3"/>
+                <text x="${padL + w - 2}" y="${y20 - 4}" text-anchor="end" font-size="8" font-family="JetBrains Mono" fill="#D64545">Batas DO (2.00)</text>
                 <text x="${padL + w / 2}" y="${padT + h + 26}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#52525B">Rata-rata Kehadiran (%)</text>
             `;
 
@@ -1707,7 +1761,7 @@
                 const status = s.pred ? s.pred.status : "Lulus Terlambat";
                 const cx = xScale(Math.max(50, Math.min(100, s.hadir)));
                 const cy = yScale(Math.max(0, Math.min(4, s.ipk)));
-                const fill = status === "Lulus Tepat Waktu" ? "#047857" : (status === "Lulus Terlambat" ? "#B45309" : "#BE123C");
+                const fill = status === "Lulus Tepat Waktu" ? "#16845B" : (status === "Lulus Terlambat" ? "#D69B32" : "#D64545");
 
                 svgContent += `
                     <circle cx="${cx}" cy="${cy}" r="4.5" fill="${fill}" fill-opacity="0.85" stroke="#FFFFFF" stroke-width="1"
@@ -1853,7 +1907,7 @@
                     selectStudent(selectedNIM);
                 } else {
                     document.getElementById("filtered-count").textContent = "Menampilkan 0 data";
-                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-zinc-500">Data mahasiswa kosong pada view <span class="font-mono">dbo.vw_EvaluasiSemester</span>.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-zinc-500">Belum ada data evaluasi mahasiswa yang tersedia.</td></tr>`;
                     reportBox.innerHTML = `<p class="text-xs text-zinc-500 text-center py-6">Belum ada data mahasiswa untuk ditampilkan.</p>`;
                 }
 
@@ -1864,9 +1918,9 @@
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="py-8 px-4 text-center">
-                            <div class="text-crimsonDeep font-semibold text-xs">Gagal terhubung ke API Database (<span class="font-mono">http://127.0.0.1:8000/api/students</span>)</div>
+                            <div class="text-crimsonDeep font-semibold text-xs">Gagal memuat data evaluasi mahasiswa</div>
                             <div class="text-zinc-500 text-xs mt-1">${err.message}</div>
-                            <button onclick="initDashboard()" class="mt-3 px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-blue-900 transition-colors">
+                            <button onclick="initDashboard()" class="mt-3 px-3 py-1.5 rounded-lg bg-navy text-white text-xs font-semibold hover:bg-secondaryBlue transition-colors">
                                 Coba Muat Ulang
                             </button>
                         </td>
@@ -1874,8 +1928,8 @@
                 `;
                 reportBox.innerHTML = `
                     <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
-                        <div class="font-bold">Backend / SQL Server Belum Terhubung</div>
-                        <p>Pastikan server FastAPI sudah dijalankan di folder <span class="font-mono">backend</span> (<span class="font-mono">uvicorn main:app --reload</span>) dan SQL Server <span class="font-mono">DB_SistemAkademik</span> aktif.</p>
+                        <div class="font-bold">Layanan Data Belum Tersedia</div>
+                        <p>Pastikan layanan server SIAKAD dan koneksi database sedang aktif, lalu coba muat ulang halaman.</p>
                     </div>
                 `;
                 renderAnalyticsCharts();

@@ -26,48 +26,106 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'system-ui', 'sans-serif'],
+                        display: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
                     },
                     colors: {
-                        canvas: '#FAF9F6',
-                        ink: '#111827',
-                        navy: '#1E3A8A',
-                        emeraldDeep: '#047857',
-                        amberDeep: '#B45309',
-                        crimsonDeep: '#BE123C',
+                        canvas: '#F5F6F8',
+                        surface: '#FFFFFF',
+                        ink: '#172033',
+                        navy: '#172B4D',
+                        primaryBlue: '#2563EB',
+                        secondaryBlue: '#315B96',
+                        emeraldDeep: '#16845B',
+                        amberDeep: '#D69B32',
+                        crimsonDeep: '#D64545',
+                        zinc: {
+                            50: '#F8F9FB',
+                            100: '#F2F4F7',
+                            200: '#E5E7EB',
+                            300: '#D0D5DD',
+                            400: '#98A2B3',
+                            500: '#667085',
+                            600: '#475467',
+                            700: '#344054',
+                            800: '#1D2939',
+                            900: '#172B4D',
+                        }
+                    },
+                    boxShadow: {
+                        xs: '0 1px 2px rgba(23, 32, 51, 0.04), 0 1px 3px rgba(23, 32, 51, 0.02)',
+                        sm: '0 1px 3px rgba(23, 32, 51, 0.06), 0 1px 2px rgba(23, 32, 51, 0.04)',
                     }
                 }
             }
         }
     </script>
     <style>
+        :root {
+            --siakad-navy: #172B4D;
+            --siakad-blue: #2563EB;
+            --siakad-blue-secondary: #315B96;
+            --siakad-bg: #F5F6F8;
+            --siakad-surface: #FFFFFF;
+            --siakad-text: #172033;
+            --siakad-text-secondary: #667085;
+            --siakad-text-muted: #98A2B3;
+            --siakad-border: #E5E7EB;
+            --siakad-success: #16845B;
+            --siakad-warning: #D69B32;
+            --siakad-danger: #D64545;
+        }
+
         body {
-            background-color: #FAF9F6;
-            color: #111827;
+            background-color: var(--siakad-bg);
+            color: var(--siakad-text);
             font-feature-settings: "cv02", "cv03", "cv04", "cv11";
             -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
 
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
 
-        @keyframes fadeSlideUp {
-            from {
-                opacity: 0;
-                transform: translateY(8px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+        /* Unified subtle control styling */
+        input[type="text"],
+        input[type="number"],
+        select {
+            border-color: var(--siakad-border);
+            color: var(--siakad-text);
+            transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
         }
 
-        .animate-enter {
-            animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        input[type="text"]:hover,
+        input[type="number"]:hover,
+        select:hover {
+            border-color: #CBD5E1;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            border-color: var(--siakad-blue) !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+        }
+
+        button {
+            transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+        }
+
+        table thead th {
+            background-color: #F8F9FB;
+            color: var(--siakad-text-secondary);
+            font-weight: 600;
+            letter-spacing: 0.04em;
+        }
+
+        /* Consistent icon stroke */
+        header svg,
+        nav svg {
+            stroke-width: 1.85;
         }
     </style>
 </head>
@@ -109,7 +167,7 @@
                             </span>
                         </div>
                         <p id="hdr-dosen-subtitle" class="text-xs text-zinc-500">
-                            Perhitungan Nilai Akhir Kelas (<span class="font-mono text-zinc-700">dbo.sp_HitungNilaiAkhirKelas</span>)
+                            Pengelolaan Nilai Komponen &amp; Perhitungan Nilai Akhir Kelas
                         </p>
                     </div>
                 </div>
@@ -118,7 +176,7 @@
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div
                         class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
-                        <span class="w-2 h-2 rounded-full bg-emeraldDeep animate-pulse"></span>
+                        <span class="w-2 h-2 rounded-full bg-emeraldDeep"></span>
                         <span id="hdr-kelas-pill" class="font-medium">0 Kelas Diampu</span>
                         <span class="text-emerald-300">|</span>
                         <span id="hdr-bobot-pill" class="font-mono font-semibold tabular-nums">Bobot 100%: 0</span>
@@ -173,7 +231,7 @@
             <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-medium uppercase tracking-wider text-zinc-500">Total Kelas Diampu</span>
-                    <span class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">DosenPengampu</span>
+                    <span class="px-2 py-0.5 text-[11px] font-mono bg-zinc-100 text-zinc-600 rounded">Pengampu</span>
                 </div>
                 <div class="mt-2.5 flex items-baseline gap-2">
                     <span id="kpi-total-kelas" class="text-2xl font-display font-bold text-ink tabular-nums">0</span>
@@ -191,7 +249,7 @@
                     <span id="kpi-bobot-valid" class="text-2xl font-display font-bold text-emeraldDeep tabular-nums">0</span>
                     <span id="kpi-bobot-sub" class="text-xs font-mono text-zinc-500">kelas siap hitung</span>
                 </div>
-                <p class="mt-1 text-xs text-zinc-500">Validasi <span class="font-mono">fn_CekTotalBobotKelas</span></p>
+                <p class="mt-1 text-xs text-zinc-500">Total bobot komponen tepat 100%</p>
             </div>
 
             <div class="bg-white rounded-xl border border-zinc-200 p-4 shadow-xs">
@@ -233,7 +291,7 @@
                         <div>
                             <h2 class="font-display font-bold text-base text-ink">Daftar Kelas Diampu</h2>
                             <p class="text-xs text-zinc-500 mt-0.5">
-                                Pilih kelas untuk melihat komposisi bobot &amp; jalankan <span class="font-mono text-zinc-700">dbo.sp_HitungNilaiAkhirKelas</span>.
+                                Pilih kelas untuk melihat komposisi bobot dan menghitung nilai akhir peserta.
                             </p>
                         </div>
                         <span id="class-count-badge"
@@ -305,8 +363,8 @@
                                 Input &amp; Ubah Nilai Komponen Mahasiswa
                             </h2>
                             <p class="text-xs text-zinc-500 mt-0.5">
-                                Tahap 1: Isi/ubah kehadiran &amp; nilai komponen (0–100) lalu klik <strong>Simpan</strong> (<span class="font-mono text-zinc-700">dbo.sp_SimpanNilaiKomponenMahasiswa</span>).
-                                Tahap 2: Klik <strong>Hitung Nilai Akhir Kelas</strong> (<span class="font-mono text-zinc-700">dbo.sp_HitungNilaiAkhirKelas</span>).
+                                Tahap 1: Isi atau ubah kehadiran &amp; nilai komponen (0–100), lalu klik <strong>Simpan</strong>.
+                                Tahap 2: Klik <strong>Hitung Nilai Akhir Kelas</strong> untuk memperbarui nilai akhir dan status kelulusan.
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
@@ -315,7 +373,7 @@
                                 Simpan Semua Baris
                             </button>
                             <button id="btn-calc-from-input" onclick="hitungNilaiDariEditor()"
-                                class="px-3.5 py-2 rounded-lg bg-navy hover:bg-blue-900 text-white text-xs font-semibold transition-colors shadow-xs">
+                                class="px-3.5 py-2 rounded-lg bg-navy hover:bg-secondaryBlue text-white text-xs font-semibold transition-colors shadow-xs">
                                 Hitung Nilai Akhir Kelas
                             </button>
                         </div>
@@ -373,7 +431,7 @@
                     <div>
                         <h2 class="font-display font-bold text-base text-ink">Rekap Nilai &amp; Kehadiran Mahasiswa</h2>
                         <p class="text-xs text-zinc-500 mt-0.5">
-                            Menampilkan seluruh peserta pada kelas yang Anda ampu beserta hasil konversi <span class="font-mono">fn_KonversiNilaiHuruf</span> &amp; <span class="font-mono">fn_HitungBobotMutu</span>.
+                            Menampilkan seluruh peserta pada kelas yang Anda ampu beserta nilai akhir, huruf mutu, dan status kelulusan.
                         </p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2">
@@ -417,7 +475,7 @@
         <div
             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
             <div>Portal Dosen SIAKAD — Perhitungan Nilai Akhir Kelas</div>
-            <div class="font-mono">SQL Server (T-SQL) &rarr; dbo.sp_HitungNilaiAkhirKelas</div>
+            <div class="font-mono">SIAKAD · Portal Akademik Dosen</div>
         </div>
     </footer>
 
@@ -677,7 +735,7 @@
                         <td class="py-3 px-2.5 text-center">${bobotBadge}</td>
                         <td class="py-3 px-4 text-right whitespace-nowrap">
                             <button onclick="event.stopPropagation(); hitungNilaiKelas(${c.idKelas})" ${isBusy ? "disabled" : ""}
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${isBusy ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-blue-900 text-white shadow-xs'}">
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${isBusy ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-secondaryBlue text-white shadow-xs'}">
                                 ${isBusy ? "Menghitung..." : "Hitung Nilai"}
                             </button>
                         </td>
@@ -785,7 +843,7 @@
                         Input / Ubah Nilai
                     </button>
                     <button onclick="hitungNilaiKelas(${cls.idKelas})" ${isBusy ? "disabled" : ""}
-                        class="w-full py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs ${isBusy ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-blue-900 text-white'}">
+                        class="w-full py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs ${isBusy ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-secondaryBlue text-white'}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
                         </svg>
@@ -822,7 +880,7 @@
             selectedKelasId = idKelas;
             renderClassesTable();
             renderSelectedClassDetail();
-            showFeedback("info", "Menjalankan dbo.sp_HitungNilaiAkhirKelas...", `Memvalidasi bobot 100% dan menghitung nilai akhir kelas #${idKelas} di SQL Server.`);
+            showFeedback("info", "Menghitung Nilai Akhir Kelas...", `Memvalidasi bobot 100% dan menghitung nilai akhir untuk kelas #${idKelas}.`);
 
             try {
                 const res = await fetch(`${API_BASE}/api/portal/dosen/hitung-nilai-akhir`, {
@@ -841,7 +899,7 @@
                 const body = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
 
-                showFeedback("success", `Berhasil — ${body.storedProcedure}`, body.message);
+                showFeedback("success", "Perhitungan Nilai Akhir Berhasil", body.message);
                 await loadDosenPortal();
                 if (!document.getElementById("view-input-nilai").classList.contains("hidden")) {
                     await loadGradeEditor(idKelas);
@@ -979,7 +1037,7 @@
                         </td>
                         <td class="py-2.5 px-4 text-right whitespace-nowrap">
                             <button onclick="simpanNilaiBaris(${p.idDetailKRS})" ${isSaving ? "disabled" : ""}
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${isSaving ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-blue-900 text-white'}">
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${isSaving ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed' : 'bg-navy hover:bg-secondaryBlue text-white'}">
                                 ${isSaving ? "Menyimpan..." : "Simpan"}
                             </button>
                         </td>
@@ -1063,7 +1121,7 @@
             savingDetailKrsId = idDetailKRS;
             if (!silent) {
                 renderGradeEditor();
-                showFeedback("info", "Menjalankan dbo.sp_SimpanNilaiKomponenMahasiswa...", "Menyimpan perubahan nilai komponen & kehadiran ke SQL Server.");
+                showFeedback("info", "Menyimpan Nilai Komponen...", "Menyimpan perubahan nilai komponen dan kehadiran mahasiswa.");
             }
             try {
                 const res = await fetch(`${API_BASE}/api/portal/dosen/simpan-nilai`, {
@@ -1079,7 +1137,7 @@
                 if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
 
                 if (!silent) {
-                    showFeedback("success", `Tersimpan — ${body.storedProcedure}`, body.message);
+                    showFeedback("success", "Nilai Komponen Tersimpan", body.message);
                     await loadDosenPortal();
                     await loadGradeEditor(payload.IDKelas);
                 }
@@ -1108,7 +1166,7 @@
             if (savedCount > 0) {
                 showFeedback(
                     "success",
-                    "Berhasil — dbo.sp_SimpanNilaiKomponenMahasiswa",
+                    "Semua Nilai Berhasil Disimpan",
                     `${savedCount} baris peserta berhasil disimpan. Klik 'Hitung Nilai Akhir Kelas' untuk memperbarui Nilai Akhir, Huruf Mutu, dan Status Kelulusan.`
                 );
                 await loadDosenPortal();
