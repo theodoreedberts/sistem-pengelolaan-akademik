@@ -67,62 +67,6 @@ INNER JOIN dbo.Penilaian p
     ON dk.IDDetailKRS = p.IDDetailKRS;
 GO
 
-/* ----------------------------------------------------------------------------
-   [VIEW 2] dbo.vw_MonitoringKuotaKelas
-   - Path Definisi : database/dummy/08_Create_View.sql
-   - Fungsi        : Memantau kapasitas kelas per tahun akademik (DosenKoordinator,
-                     KuotaMaksimal, JumlahTerisi dari KRS berstatus 'Disetujui',
-                     SisaKuota, dan StatusKelas: 'Penuh' / 'Tersedia').
-   - Dipakai di    :
-       1. database/dummy/12_Testing.sql (pengujian query SELECT *)
-       2. Operasional monitoring kapasitas kelas di SQL Server / admin akademik
-          (tidak dipanggil langsung oleh pipeline ML di main.py/dashboard.py).
-   ---------------------------------------------------------------------------- */
--- 2. View Monitoring Kuota & Pengampu Kelas
-CREATE OR ALTER VIEW dbo.vw_MonitoringKuotaKelas
-AS
-SELECT 
-    kk.IDKelas,
-    ta.TahunAjaran,
-    ta.Semester,
-    ta.IsAktif AS IsTahunAktif,
-    mk.KodeMK,
-    mk.NamaMK,
-    mk.SKS,
-    kk.NamaKelas,
-    MAX(CASE WHEN dp.PeranDosen = 'Koordinator' THEN d.NamaDosen END) AS DosenKoordinator,
-    kk.Kuota AS KuotaMaksimal,
-    COUNT(CASE WHEN k.StatusKRS = 'Disetujui' THEN dk.IDDetailKRS END) AS JumlahTerisi,
-    kk.Kuota - COUNT(CASE WHEN k.StatusKRS = 'Disetujui' THEN dk.IDDetailKRS END) AS SisaKuota,
-    CASE 
-        WHEN (kk.Kuota - COUNT(CASE WHEN k.StatusKRS = 'Disetujui' THEN dk.IDDetailKRS END)) <= 0 
-            THEN 'Penuh' 
-        ELSE 'Tersedia' 
-    END AS StatusKelas
-FROM dbo.KelasKuliah kk
-INNER JOIN dbo.MataKuliah mk 
-    ON kk.KodeMK = mk.KodeMK
-INNER JOIN dbo.TahunAkademik ta 
-    ON kk.IDTahunAkademik = ta.IDTahunAkademik
-LEFT JOIN dbo.DosenPengampu dp 
-    ON kk.IDKelas = dp.IDKelas
-LEFT JOIN dbo.Dosen d 
-    ON dp.IDDosen = d.IDDosen
-LEFT JOIN dbo.DetailKRS dk 
-    ON kk.IDKelas = dk.IDKelas
-LEFT JOIN dbo.KRS k 
-    ON dk.IDKRS = k.IDKRS
-GROUP BY 
-    kk.IDKelas,
-    ta.TahunAjaran,
-    ta.Semester,
-    ta.IsAktif,
-    mk.KodeMK,
-    mk.NamaMK,
-    mk.SKS,
-    kk.NamaKelas,
-    kk.Kuota;
-GO
 
 /* ----------------------------------------------------------------------------
    [VIEW 3] dbo.vw_DatasetML_PrediksiKelulusan  [VIEW UTAMA MACHINE LEARNING]
